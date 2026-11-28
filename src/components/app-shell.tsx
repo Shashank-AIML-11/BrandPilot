@@ -315,7 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent"
+            className="mt-4 flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent"
             aria-label="Account menu"
           >
             <Avatar className="h-7 w-7 flex-none">
@@ -439,7 +439,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               </nav>
 
-              <div className="mt-auto pb-5 pt-6">
+              <div className="mt-auto pb-1 pt-6">
                 <div className="rounded-xl border border-sidebar-border bg-card p-4">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {activePlan ? "Your Active Plan" : "Current plan"}

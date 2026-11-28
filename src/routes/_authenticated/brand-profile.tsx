@@ -222,7 +222,7 @@ function BrandAssets({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       <div className="space-y-2">
         <Label>Brand logo</Label>
         <div className="flex flex-wrap items-start gap-6">
@@ -265,37 +265,10 @@ function BrandAssets({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          Logo: PNG, JPG or SVG, up to 1.5 MB (a transparent PNG looks best).
+          Logo: PNG, JPG or SVG, up to 1.5 MB.
         </p>
       </div>
       <div className="min-w-0"><ProductPhotos brandId={brandId} /></div>
-      </div>
-      <div className="space-y-2">
-        <Label>Brand colours</Label>
-        <div className="grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-3">
-          {COLOR_FIELDS.map((c) => (
-            <div key={c.key} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  aria-label={c.label}
-                  value={form.brand_colors[c.key]}
-                  onChange={(e) => setColor(c.key, e.target.value)}
-                  className="h-9 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5"
-                />
-                <Input
-                  value={form.brand_colors[c.key]}
-                  maxLength={7}
-                  onChange={(e) => setColor(c.key, e.target.value)}
-                  className="h-9 px-2 text-xs"
-                />
-              </div>
-              <p className="text-[11px] text-muted-foreground">{c.label}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="min-w-0 space-y-2">
         <Label>Brand assets</Label>
             <input
@@ -377,8 +350,33 @@ function BrandAssets({
               Upload Brand Assets
             </Button>
           </div>
-        <BrandDocuments brandId={brandId} />
       </div>
+      <div className="space-y-2">
+        <Label>Brand colours</Label>
+        <div className="grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-3">
+          {COLOR_FIELDS.map((c) => (
+            <div key={c.key} className="space-y-1">
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label={c.label}
+                  value={form.brand_colors[c.key]}
+                  onChange={(e) => setColor(c.key, e.target.value)}
+                  className="h-9 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5"
+                />
+                <Input
+                  value={form.brand_colors[c.key]}
+                  maxLength={7}
+                  onChange={(e) => setColor(c.key, e.target.value)}
+                  className="h-9 px-2 text-xs"
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground">{c.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <BrandDocuments brandId={brandId} />
       <FilePreview {...preview} />
     </div>
   );
@@ -701,14 +699,6 @@ function BrandProfilePage() {
         hint="Start with your website. LOVIZA reads it and fills in what it can."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field id="business_name" label="Business name *">
-            <Input
-              id="business_name"
-              maxLength={120}
-              value={form.business_name}
-              onChange={(e) => set("business_name", e.target.value)}
-            />
-          </Field>
           <Field id="website" label="Website">
             <Input
               id="website"
@@ -716,6 +706,14 @@ function BrandProfilePage() {
               placeholder="https://acme.com"
               value={form.website}
               onChange={(e) => set("website", e.target.value)}
+            />
+          </Field>
+          <Field id="business_name" label="Business name *">
+            <Input
+              id="business_name"
+              maxLength={120}
+              value={form.business_name}
+              onChange={(e) => set("business_name", e.target.value)}
             />
           </Field>
         </div>

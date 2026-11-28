@@ -13,7 +13,6 @@ import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -205,7 +204,7 @@ export function ContentDetailDialog({
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[94vh] max-w-6xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-h-[94vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         {/* Frozen header: stays in place while the content below scrolls. */}
         <DialogHeader className="shrink-0 space-y-0 border-b border-border bg-background p-6 pr-12">
           <div className="flex items-start justify-between gap-3">
@@ -229,6 +228,12 @@ export function ContentDetailDialog({
                 </>
               )}
             </div>
+            {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && (
+              <Button size="sm" className="shrink-0" onClick={() => onFinishReview(item)} disabled={finishing}>
+                {finishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                Finish Review
+              </Button>
+            )}
             {/* Posting starts after review: only reviewed or already-posted cards get Post Now. */}
             {canPost && (
               <Button
@@ -244,7 +249,6 @@ export function ContentDetailDialog({
             )}
           </div>
           <DialogTitle className="pt-2 text-xl">{item.title}</DialogTitle>
-          {item.summary && <DialogDescription className="pt-1.5">{item.summary}</DialogDescription>}
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
@@ -273,7 +277,7 @@ export function ContentDetailDialog({
                 poster={imageUrl ?? undefined}
                 controls
                 playsInline
-                className="mx-auto max-h-[62vh] w-auto max-w-full rounded-xl border border-border bg-black"
+                className="mx-auto max-h-[52vh] w-auto max-w-full rounded-xl border border-border bg-black"
               />
             ) : (
               <div className="relative overflow-hidden rounded-xl border border-border bg-black">
@@ -306,7 +310,7 @@ export function ContentDetailDialog({
               <img
                 src={imageUrl}
                 alt={item.title}
-                className="mx-auto max-h-[68vh] w-auto max-w-full rounded-xl border border-border object-contain"
+                className="mx-auto max-h-[52vh] w-auto max-w-full rounded-xl border border-border object-contain"
               />
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-8 text-center">
@@ -350,18 +354,6 @@ export function ContentDetailDialog({
         </div>
         </div>
 
-        {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) ? (
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <Button onClick={() => onFinishReview(item)} disabled={finishing}>
-              {finishing ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-              )}
-              Finish Review
-            </Button>
-          </div>
-        ) : null}
         </div>
       </DialogContent>
     </Dialog>

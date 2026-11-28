@@ -1120,7 +1120,7 @@ function CalendarPage() {
               const key = format(day, "yyyy-MM-dd");
               const list = (byDate.get(key) ?? []).filter((i) => tabOf(i) === reviewTab);
               return (
-                <div key={key} className="min-h-[12rem] min-w-0 border-b border-r border-border p-1.5">
+                <div key={key} className="min-h-[8rem] min-w-0 border-b border-r border-border p-1.5">
                   <div className="space-y-1.5">
                     {list.length === 0 && (
                       <p className="pt-6 text-center text-[11px] text-muted-foreground">
@@ -1140,7 +1140,7 @@ function CalendarPage() {
                           }`}
                         >
                           <button type="button" onClick={() => setDetail(item)} className="block w-full text-left">
-                            <div className="relative h-[clamp(3.5rem,calc((100vh-16.5rem)/2),12rem)] w-full bg-muted/20">
+                            <div className="relative h-[clamp(3rem,calc(50vh-10rem),12rem)] w-full bg-muted/20">
                               {thumb ? (
                                 <img src={thumb} alt={item.title} className="h-full w-full object-cover object-[50%_72%]" />
                               ) : (

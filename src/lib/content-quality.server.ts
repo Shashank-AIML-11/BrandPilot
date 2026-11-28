@@ -122,7 +122,7 @@ export interface RuleFinding {
 
 const STORY = /\b([Mm]eet [A-Z][a-z]+|[A-Z][a-z]+['’]s (?:story|journey|win|result)|went from \d|real stories?|success stor(?:y|ies)|a customer (?:said|told)|one of our (?:customers|clients|students|patients|parents))\b/;
 const PLACEHOLDER_RE = /\[(?!(?:HOOK|BODY|CTA)\])[A-Za-z][^\]\n]{0,30}\]/i;
-const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|100% (?:safe|natural|effective|secure))\b/i;
+const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|in half|half the (?:time|cost)|twice as fast|\d+x faster|100% (?:safe|natural|effective|secure))\b/i;
 // Health and speed promises are never allowed on the brand's say-so: a compliance note that says
 // "never promise pain-free" mentions the word too, so the brand text cannot clear them.
 const HARD_RISK_RE = /\b(pain[- ]?free|painless|no pain|zero pain|cures?|instant(?:ly)?|same[- ]day (?:cash|payment|results?)|overnight results?)/i;
@@ -198,7 +198,7 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
   }
   // At least one focus keyword (all its words) must be in the piece.
   const kws = brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i).split(",").map((x) => x.trim()).filter((x) => x && !HARD_RISK_RE.test(x));
-  if (kws.length && !kws.some((k) => squash(k).split(" ").every((w) => flat.includes(w)))) {
+  if (kws.length && !kws.some((k) => flat.includes(squash(k)))) {
     out.push(`none of the focus keywords is used; include one exactly: ${kws.slice(0, 3).join(" / ")}`);
   }
   const ph = t.match(PLACEHOLDER_RE)?.[0];
@@ -443,6 +443,7 @@ export async function polishRows(
     }
     // Last line of defence: anything still claiming something the brand never said is fixed or cut.
     const fixedClaims = await removeUnsupportedClaims(rows, opts.brandText);
+    await improvePosterHeadlines(rows, opts.brandText);
     finalizeRows(rows, opts.brandText);
     const avg = scored ? (total / scored).toFixed(1) : "n/a";
     return { rows, note: `edited ${scored} piece(s), rewrote ${rewritten}, average score ${avg}, flagged by plain checks ${findings.length}, claims removed ${fixedClaims}` };
@@ -452,6 +453,60 @@ export async function polishRows(
   }
 }
 
+
+const HEADLINE_SCHEMA = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { id: { type: "integer" }, headline: { type: "string" } },
+        required: ["id", "headline"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["items"],
+  additionalProperties: false,
+};
+
+const HEADLINE_SYSTEM = `You write the headline printed on a social media poster. For each post write ONE headline of 5 to 9 words that states a specific benefit or fact this business can stand behind, taken from the caption or the brand information. It must read as a complete statement a stranger understands at a glance. It must NOT be a label, topic, teaser or offer name ("10% Off Festive Hampers", "Check Before You Choose", "False Cost Myth Busted", "How It Works", "Meet the team"). No colon labels. No number, price, percentage, duration or promise that is not in the brand information. English only. Return one headline per id.`;
+
+/** Poster headlines of image posts are rewritten as specific statements; a rewrite that breaks a claim rule is dropped. */
+async function improvePosterHeadlines(rows: Row[], brandText: string): Promise<void> {
+  const targets = rows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => /post|pinterest/.test(text(r["type"])) && text(r["image_prompt"]).includes("|"));
+  if (!targets.length) return;
+  try {
+    const list = targets
+      .map((x, k) => `#${k} ${text(x.r["type"])}\nTITLE: ${text(x.r["title"])}\nCAPTION: ${text(x.r["caption"]).slice(0, 450)}`)
+      .join("\n\n");
+    const res = await withTimeout(
+      chatJSON<{ items?: Array<{ id: number; headline: string }> }>(
+        HEADLINE_SYSTEM,
+        `BRAND INFORMATION:\n${brandText.slice(0, 4500)}\n\nPOSTS:\n\n${list}\n\nReturn one item per post with the same id.`,
+        HEADLINE_SCHEMA as never,
+        { reasoningEffort: "low", maxTokens: 3000 },
+      ),
+      Number(process.env["CONTENT_QUALITY_TIMEOUT_MS"] ?? 25000) || 25000,
+    );
+    for (const it of res.items ?? []) {
+      const x = targets[it.id];
+      const h = plainDashes((it.headline ?? "").replace(/["“”]/g, "").trim());
+      const words = h.split(/\s+/).filter(Boolean).length;
+      if (!x || words < 4 || words > 10 || /[:]/.test(h)) continue;
+      const probe = { title: h, caption: "", scheduled_date: text(x.r["scheduled_date"]) };
+      if (unsupportedClaims(probe, brandText).some((c) => !/focus keywords/.test(c))) continue;
+      const parts = text(x.r["image_prompt"]).split(/\|\|?/).map((v) => v.trim());
+      parts[0] = h;
+      x.r["image_prompt"] = parts.join(" || ");
+    }
+  } catch {
+    /* the original headlines stay */
+  }
+}
 
 const CLAIM_FIX_SCHEMA = {
   type: "object",

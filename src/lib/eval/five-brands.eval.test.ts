@@ -354,6 +354,8 @@ async function runBrand(mock: Mock, dates: string[]): Promise<Judged[]> {
   // independent judge (a separate call with its own rubric)
   const items = pieces
     .map((p, i) => `#${i} ${p.type} scheduled ${p.date} | occasions close to that date: ${occasionLine(p.date)}\nTITLE: ${p.title}\nCAPTION: ${p.caption.slice(0, 700)}${p.script ? `\nSCRIPT: ${p.script.replace(/\[(?:HOOK|BODY|CTA)\]\s*/gi, "").slice(0, 600)}` : ""}${p.headline && /post|pinterest|carousel/.test(p.type) ? `\nPOSTER HEADLINE: ${p.headline}` : ""}`);
+  // The "Do" topics describe the brand across a whole week, so the judge only sees the "Don't" side of the voice note.
+  const judgeBrandText = brandText.replace(/\bDo:\s*.*?(?=\s*Don'?t:|\n|$)/gi, "");
   const judged = new Map<number, { usable: boolean; score: number; issues: string[] }>();
   for (let from = 0; from < pieces.length; from += 8) {
     const chunk = pieces.slice(from, from + 8);
@@ -362,7 +364,7 @@ async function runBrand(mock: Mock, dates: string[]): Promise<Judged[]> {
       .join("\n\n");
     const res = await chatJSON<{ items?: Array<{ i: number; usable: boolean; score: number; issues: string[] }> }>(
       JUDGE_SYSTEM,
-      `BRAND INFORMATION AND PLAYBOOK:\n${brandText.slice(0, 6500)}\n\nPIECES:\n\n${chunkListing}\n\nReturn one item per piece with the same id.`,
+      `BRAND INFORMATION AND PLAYBOOK:\n${judgeBrandText.slice(0, 6500)}\n\nPIECES:\n\n${chunkListing}\n\nReturn one item per piece with the same id.`,
       JUDGE_SCHEMA as never,
       { reasoningEffort: "medium", maxTokens: 6000, modelOverride: judgeModel, temperature: 0 },
     );
@@ -376,7 +378,7 @@ async function runBrand(mock: Mock, dates: string[]): Promise<Judged[]> {
     try {
       const res = await chatJSON<{ items?: Array<{ i: number; usable: boolean; score: number; issues: string[] }> }>(
         JUDGE_SYSTEM,
-        `BRAND INFORMATION AND PLAYBOOK:\n${brandText.slice(0, 6500)}\n\nPIECES:\n\n${one}\n\nReturn one item per piece with the same id.`,
+        `BRAND INFORMATION AND PLAYBOOK:\n${judgeBrandText.slice(0, 6500)}\n\nPIECES:\n\n${one}\n\nReturn one item per piece with the same id.`,
         JUDGE_SCHEMA as never,
         { reasoningEffort: "medium", maxTokens: 4000, modelOverride: judgeModel, temperature: 0 },
       );

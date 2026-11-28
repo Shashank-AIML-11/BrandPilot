@@ -304,6 +304,13 @@ export function finalizeRows(rows: Row[], brandText: string): void {
     const type = text(r["type"]);
     // hashtags never contain spaces (the field, and a trailing hashtag line in the caption)
     if (text(r["hashtags"]).includes("#")) r["hashtags"] = fixHashtags(text(r["hashtags"]));
+    // a title is one line: a second line (often the focus keyword) is joined or dropped
+    const titleLines = text(r["title"]).split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    if (titleLines.length > 1) {
+      const [first = "", ...more] = titleLines;
+      const rest = more.filter((l) => !first.toLowerCase().includes(l.toLowerCase()));
+      r["title"] = rest.length ? `${first}: ${rest.join(" ")}` : first;
+    }
     const capLines = text(r["caption"]).split("\n");
     const lastLine = capLines[capLines.length - 1] ?? "";
     if (capLines.length > 1 || /^\s*#/.test(lastLine)) {
@@ -566,11 +573,15 @@ function stripSentences(value: string, offenders: RegExp): string {
 }
 
 async function removeUnsupportedClaims(rows: Row[], brandText: string): Promise<number> {
-  const bad = rows
+  const first = rows
     .map((r, i) => ({ r, i, claims: unsupportedClaims(r, brandText) }))
     .filter((x) => x.claims.length);
-  if (!bad.length) return 0;
+  if (!first.length) return 0;
   let fixed = 0;
+  // a piece the first rewrite did not fully clean (a missing focus keyword, say) gets one more rewrite
+  for (let attempt = 0; attempt < 2; attempt++) {
+  const bad = attempt === 0 ? first : first.map((x) => ({ ...x, claims: unsupportedClaims(x.r, brandText) })).filter((x) => x.claims.length);
+  if (!bad.length) break;
   try {
     const list = bad
       .map((x, k) => `#${k} ${text(x.r["type"])} | claims to remove: ${x.claims.join("; ")}\nTITLE: ${text(x.r["title"])}\nCAPTION: ${text(x.r["caption"]).slice(0, 900)}${text(x.r["video_script"]) ? `\nSCRIPT: ${text(x.r["video_script"]).slice(0, 900)}` : ""}`)
@@ -599,6 +610,8 @@ async function removeUnsupportedClaims(rows: Row[], brandText: string): Promise<
   } catch {
     /* fall through to the plain cut below */
   }
+  }
+  const bad = first;
   // Anything still unsupported: cut the sentences that carry the claim (captions and scripts only).
   for (const x of bad) {
     const remaining = unsupportedClaims(x.r, brandText);

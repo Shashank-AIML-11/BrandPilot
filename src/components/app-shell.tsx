@@ -439,7 +439,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               </nav>
 
-              <div className="mt-auto pt-6">
+              <div className="mt-auto pb-5 pt-6">
                 <div className="rounded-xl border border-sidebar-border bg-card p-4">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     {activePlan ? "Your Active Plan" : "Current plan"}

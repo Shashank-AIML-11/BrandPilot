@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cachedMediaUrl, signedMediaUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { formatIstDateTime } from "@/lib/plan-access";
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -64,6 +65,7 @@ export interface ContentItem {
   status: string;
   enabled: boolean;
   reviewed_at?: string | null;
+  posted_at?: string | null;
 }
 
 /** Title the queue writes on a slot the AI failed to fill. Such a card has nothing to post. */
@@ -214,9 +216,18 @@ export function ContentDetailDialog({
               <span className="text-xs text-muted-foreground">
                 {item.scheduled_date} · {item.scheduled_time?.slice(0, 5) ?? "—"}
               </span>
-              <Badge variant="secondary" className="capitalize">
-                {item.status}
-              </Badge>
+              {item.status === "posted" ? (
+                <Badge variant="secondary">
+                  Posted{item.posted_at ? ` ${formatIstDateTime(item.posted_at)}` : ""}
+                </Badge>
+              ) : (
+                <>
+                  {item.reviewed_at && <Badge variant="secondary">Reviewed</Badge>}
+                  <Badge variant="secondary" className="capitalize">
+                    {item.status}
+                  </Badge>
+                </>
+              )}
             </div>
             {/* Posting starts after review: only reviewed or already-posted cards get Post Now. */}
             {canPost && (
@@ -252,7 +263,7 @@ export function ContentDetailDialog({
           </div>
         )}
 
-        <div className={hasMedia ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start" : "space-y-4"}>
+        <div className={hasMedia ? `grid gap-4 lg:items-start ${item.type === "carousel" ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "lg:grid-cols-[auto_minmax(0,1fr)]"}` : "space-y-4"}>
         <div className="min-w-0 space-y-4">
         {VIDEO_TYPES.includes(item.type) && (
           <div className="space-y-3">
@@ -295,7 +306,7 @@ export function ContentDetailDialog({
               <img
                 src={imageUrl}
                 alt={item.title}
-                className="mx-auto max-h-[62vh] w-auto max-w-full rounded-xl border border-border object-contain"
+                className="mx-auto max-h-[68vh] w-auto max-w-full rounded-xl border border-border object-contain"
               />
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-8 text-center">
@@ -304,9 +315,6 @@ export function ContentDetailDialog({
               </div>
             )}
 
-            {item.image_prompt && (
-              <p className="text-xs text-muted-foreground">Art direction: {item.image_prompt}</p>
-            )}
           </div>
         )}
 

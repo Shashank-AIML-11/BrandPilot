@@ -395,18 +395,10 @@ function ContentLibraryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Content Library</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Every piece LOVIZA has generated, in one place — browse by format.
-          </p>
-        </div>
-        {/* Posting happens from the Content Calendar (reviewed cards, on their day). */}
-      </div>
-
       <Tabs value={active} onValueChange={(v) => setActive(v as BucketId)}>
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-xl font-bold">Content Library</h1>
+        <TabsList className="flex h-auto flex-wrap justify-end gap-1 bg-transparent p-0">
           <TabsTrigger value="all" className="rounded-full border border-border">
             All ({items.length})
           </TabsTrigger>
@@ -420,8 +412,9 @@ function ContentLibraryPage() {
             </TabsTrigger>
           ))}
         </TabsList>
+        </div>
 
-        <TabsContent value={active} className="mt-6">
+        <TabsContent value={active} className="mt-4">
           {isLoading ? (
             <div className="flex h-64 items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

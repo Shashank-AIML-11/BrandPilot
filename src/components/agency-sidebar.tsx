@@ -80,7 +80,7 @@ export function AgencySidebar({ brands, activeBrandId, plan, showAdmin, onSelect
   const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
 
   return (
-    <div className="flex min-h-full flex-col gap-2">
+    <div className="flex min-h-full flex-col gap-2 pb-5">
       <div className="space-y-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

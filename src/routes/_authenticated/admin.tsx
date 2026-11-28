@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { BusinessGrowth } from "@/components/business-growth";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AdminReferrals } from "@/components/admin-referrals";
 import { AdminAffiliates } from "@/components/admin-affiliates";
@@ -273,6 +274,7 @@ function AdminPage() {
               </ul>
             </div>
           </div>
+          <BusinessGrowth />
         </TabsContent>
 
         {/* ===================== SUBSCRIBERS ===================== */}

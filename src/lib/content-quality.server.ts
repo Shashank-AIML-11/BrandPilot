@@ -197,7 +197,7 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
     }
   }
   // At least one focus keyword (all its words) must be in the piece.
-  const kws = brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i).split(",").map((x) => x.trim()).filter((x) => x && !HARD_RISK_RE.test(x));
+  const kws = brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i).split(",").map((x) => x.trim()).filter(Boolean);
   if (kws.length && !kws.some((k) => flat.includes(squash(k)))) {
     out.push(`none of the focus keywords is used; include one exactly: ${kws.slice(0, 3).join(" / ")}`);
   }
@@ -206,7 +206,9 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
   const risk = t.match(RISK_RE)?.[1];
   if (risk && !brandText.toLowerCase().includes(risk.toLowerCase())) out.push(`a promise the brand never made (${risk})`);
   const hard = t.match(HARD_RISK_RE)?.[1];
-  if (hard) out.push(`a promise the brand cannot make (${hard})`);
+  // The brand's own value propositions, products and keywords may use its words; compliance notes that forbid them do not count.
+  const ownWords = `${brandLine(brandText, /Value propositions[^\n:]*:\s*([^\n]+)/i)} ${brandLine(brandText, /Products & services[^\n:]*:\s*([^\n]+)/i)} ${brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i)}`.toLowerCase();
+  if (hard && !ownWords.includes(hard.toLowerCase())) out.push(`a promise the brand cannot make (${hard})`);
   const fest = t.match(FESTIVAL_RE)?.[0];
   if (fest && date && !near.toLowerCase().includes(fest.toLowerCase().split(/\s+/)[0]!)) out.push(`mentions "${fest}" but no such occasion is near ${date}`);
   return out;
@@ -469,6 +471,7 @@ export async function polishRows(
     return { rows, note: `edited ${scored} piece(s), rewrote ${rewritten}, average score ${avg}, flagged by plain checks ${findings.length}, claims removed ${fixedClaims}` };
   } catch (error) {
     finalizeRows(rows, opts.brandText);
+    console.warn(`[content-quality] editor pass skipped: ${error instanceof Error ? error.message : String(error)}`);
     return { rows, note: `editor pass skipped: ${error instanceof Error ? error.message : String(error)}` };
   }
 }

@@ -18,6 +18,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const RUN = process.env["RUN_EVAL"] === "1";
+// The test measures quality, not speed: a slow provider must not make the editor pass time out and be skipped.
+process.env["CONTENT_QUALITY_TIMEOUT_MS"] ||= "150000";
 
 /**
  * EVAL_DRY=1 swaps the AI for a fake that returns dummy data of the right shape. It only proves the

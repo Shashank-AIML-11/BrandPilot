@@ -122,7 +122,7 @@ export interface RuleFinding {
 
 const STORY = /\b([Mm]eet [A-Z][a-z]+|[A-Z][a-z]+['’]s (?:story|journey|win|result)|went from \d|real stories?|success stor(?:y|ies)|a customer (?:said|told)|one of our (?:customers|clients|students|patients|parents))\b/;
 const PLACEHOLDER_RE = /\[(?!(?:HOOK|BODY|CTA)\])[A-Za-z][^\]\n]{0,30}\]/i;
-const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|in half|half the (?:time|cost)|twice as fast|\d+x faster|100% (?:safe|natural|effective|secure))\b/i;
+const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|faster than ever|in (?:just )?(?:a few |\d+ )?seconds|in just (?:an? |one |\d+ )(?:hour|minute)s?|in half|half the (?:time|cost)|twice as fast|\d+x faster|100% (?:safe|natural|effective|secure))\b/i;
 // Health and speed promises are never allowed on the brand's say-so: a compliance note that says
 // "never promise pain-free" mentions the word too, so the brand text cannot clear them.
 const HARD_RISK_RE = /\b(pain[- ]?free|painless|no pain|zero pain|cures?|instant(?:ly)?|same[- ]day (?:cash|payment|results?)|overnight results?)/i;

@@ -264,12 +264,14 @@ async function runBrand(mock: Mock, dates: string[]): Promise<Judged[]> {
   const admin = stubAdmin();
 
   const brand = { id: `eval-${mock.key}`, user_id: "eval-user", updated_at: new Date().toISOString(), ...mock.brand };
-  const playbook = await ensurePlaybook(admin, brand as never, { force: true });
-  if (!playbook) throw new Error(`${mock.key}: playbook could not be built`);
-
   const quotas = content.weeklyContentPlan(dates);
   content.withoutCarousels(quotas);
   content.withoutUnavailableChannels(quotas, brand as never);
+  // counted up front, so a brand that fails before writing anything still counts as 0 of its planned pieces
+  expectedByBrand.set(mock.key, dates.reduce((n, d) => n + Object.values(quotas[d] ?? {}).reduce((a, b) => a + (b as number), 0), 0));
+  const playbook = await ensurePlaybook(admin, brand as never, { force: true });
+  if (!playbook) throw new Error(`${mock.key}: playbook could not be built`);
+
   const platforms = content.activePlatforms(brand as never);
   const rows: Array<Record<string, unknown>> = [];
   let remaining = Object.fromEntries(Object.entries(quotas).map(([d, q]) => [d, { ...q }])) as typeof quotas;
@@ -388,7 +390,6 @@ async function runBrand(mock: Mock, dates: string[]): Promise<Judged[]> {
     }
   }
 
-  expectedByBrand.set(mock.key, dates.reduce((n, d) => n + Object.values(quotas[d] ?? {}).reduce((a, b) => a + (b as number), 0), 0));
   return pieces.map((p, i) => {
     const j = judged.get(i) ?? { usable: false, score: 0, issues: ["not judged"] };
     const text = `${p.title} ${p.caption} ${p.script}`;

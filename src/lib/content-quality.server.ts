@@ -283,10 +283,30 @@ For pieces scoring at or above the pass mark, return empty strings for title, ca
 "issues" is one short sentence naming the main problem, or "ok".`;
 
 /** Mechanical clean-up that never needs the AI: platform length, finished sentences, poster typos. */
+/** "#cafe to work from #brunch" becomes "#CafeToWorkFrom #brunch": a hashtag never contains spaces. */
+export function fixHashtags(line: string): string {
+  const out: string[] = [];
+  for (const tok of line.trim().split(/\s+/).filter(Boolean)) {
+    if (tok.startsWith("#")) out.push(tok.replace(/[^#\p{L}\p{N}_]/gu, ""));
+    else if (out.length && out[out.length - 1]!.startsWith("#")) {
+      const word = tok.replace(/[^\p{L}\p{N}_]/gu, "");
+      if (word) out[out.length - 1] += word.charAt(0).toUpperCase() + word.slice(1);
+    } else out.push(tok);
+  }
+  return out.join(" ");
+}
+
 export function finalizeRows(rows: Row[], brandText: string): void {
   const known = new Set((brandText.match(/[A-Za-z]{2,}/g) ?? []).map((w) => w.toLowerCase()));
   for (const r of rows) {
     const type = text(r["type"]);
+    // hashtags never contain spaces (the field, and a trailing hashtag line in the caption)
+    if (text(r["hashtags"]).includes("#")) r["hashtags"] = fixHashtags(text(r["hashtags"]));
+    const capLines = text(r["caption"]).split("\n");
+    const lastLine = capLines[capLines.length - 1] ?? "";
+    if (capLines.length > 1 || /^\s*#/.test(lastLine)) {
+      if (/^\s*#/.test(lastLine)) { capLines[capLines.length - 1] = fixHashtags(lastLine); r["caption"] = capLines.join("\n"); }
+    }
     // X posts are at most 280 characters: cut at the last full sentence or word that fits
     if (type === "twitter_post" && text(r["caption"]).length > 270) {
       const cap = text(r["caption"]).slice(0, 270);

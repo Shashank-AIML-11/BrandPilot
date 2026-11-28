@@ -268,3 +268,10 @@ describe("amounts, offers, keywords and language", () => {
     expect(unsupportedClaims(row("Aapka ghar jaisa cafe, specialty coffee Indiranagar"), brandTxt).join(" ")).toMatch(/non-English/);
   });
 });
+
+describe("hashtags", () => {
+  it("never contain spaces", async () => {
+    const { fixHashtags } = await import("@/lib/content-quality.server");
+    expect(fixHashtags("#cafe to work from #BrewBarrel #brunch Bengaluru")).toBe("#cafeToWorkFrom #BrewBarrel #brunchBengaluru");
+  });
+});

@@ -2,24 +2,12 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  Loader2,
-  ShieldCheck,
-  Users,
-  CreditCard,
-  FileStack,
-  Trash2,
-  UserX,
-  Pencil,
-  Ban,
-  CheckCircle2,
-} from "lucide-react";
+import { Loader2, ShieldCheck, Users, CreditCard, FileStack, Trash2, UserX } from "lucide-react";
 import {
   getAdminStats,
   grantRole,
   revokeRole,
   deleteUser,
-  editSubscriber,
   setSubscriberDisabled,
 } from "@/lib/admin.functions";
 
@@ -27,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { BusinessGrowth } from "@/components/business-growth";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AdminApprovals } from "@/components/admin-approvals";
@@ -84,14 +73,6 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("viewer");
-  const [editingSubscriber, setEditingSubscriber] = useState<{
-    id: string;
-    email: string;
-    plan: Plan;
-    status: "active" | "cancelled" | "none";
-  } | null>(null);
-  const [editPlan, setEditPlan] = useState<Plan>("starter");
-  const [editStatus, setEditStatus] = useState<"active" | "cancelled">("active");
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-stats"],
@@ -127,23 +108,14 @@ function AdminPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not remove user"),
   });
 
-  const editSub = useMutation({
-    mutationFn: () =>
-      editSubscriber({
-        data: { userId: editingSubscriber!.id, plan: editPlan, status: editStatus },
-      }),
-    onSuccess: () => {
-      toast.success("Subscriber updated");
-      setEditingSubscriber(null);
-      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not update subscriber"),
-  });
-
   const toggleDisabled = useMutation({
     mutationFn: (v: { userId: string; disabled: boolean }) => setSubscriberDisabled({ data: v }),
     onSuccess: (_r, v) => {
-      toast.success(v.disabled ? "Disabled. Their access is switched off now." : "Enabled. They can use LOVIZA again.");
+      toast.success(
+        v.disabled
+          ? "Disabled. Their access is switched off now."
+          : "Enabled. They can use LOVIZA again.",
+      );
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not change access"),
@@ -174,17 +146,6 @@ function AdminPage() {
     { icon: UserX, label: "Expired", value: data.expiredSubscriptions },
     { icon: CreditCard, label: "Est. MRR", value: `₹${data.mrr.toLocaleString()}` },
   ];
-
-  function openEdit(s: (typeof data.subscriberRows)[number]) {
-    setEditingSubscriber({
-      id: s.id,
-      email: s.email,
-      plan: (s.plan as Plan) ?? "starter",
-      status: s.status === "active" ? "active" : "cancelled",
-    });
-    setEditPlan((s.plan as Plan) ?? "starter");
-    setEditStatus(s.status === "active" ? "active" : "cancelled");
-  }
 
   return (
     <div className="space-y-4">
@@ -306,7 +267,7 @@ function AdminPage() {
                   <TableHead>End date</TableHead>
                   <TableHead>Next renewal on</TableHead>
                   <TableHead>User status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-right">Active / In-active</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -318,32 +279,38 @@ function AdminPage() {
                     </TableCell>
                     <TableCell className="capitalize">{s.plan}</TableCell>
                     <TableCell>{s.billingPeriod ?? "—"}</TableCell>
-                    <TableCell>{s.amount == null ? "—" : `₹${s.amount.toLocaleString("en-IN")}`}</TableCell>
                     <TableCell>
-                      {s.billingPeriod == null ? "—" : <Badge variant={s.autoRenew ? "default" : "secondary"}>{s.autoRenew ? "ON" : "OFF"}</Badge>}
+                      {s.amount == null ? "—" : `₹${s.amount.toLocaleString("en-IN")}`}
+                    </TableCell>
+                    <TableCell>
+                      {s.billingPeriod == null ? (
+                        "—"
+                      ) : (
+                        <Badge variant={s.autoRenew ? "default" : "secondary"}>
+                          {s.autoRenew ? "ON" : "OFF"}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>{s.startDate ? formatDate(s.startDate) : "—"}</TableCell>
                     <TableCell>{s.endDate ? formatDate(s.endDate) : "—"}</TableCell>
                     <TableCell>{s.nextRenewal ? formatDate(s.nextRenewal) : "—"}</TableCell>
                     <TableCell>
-                      <Badge variant={s.disabled ? "destructive" : "default"}>{s.disabled ? "In-active" : "Active"}</Badge>
+                      <Badge variant={s.disabled ? "destructive" : "default"}>
+                        {s.disabled ? "In-active" : "Active"}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(s)}>
-                        <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-                      {s.email.toLowerCase() !== data.primaryRootEmail.toLowerCase() && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
+                      {s.email.toLowerCase() === data.primaryRootEmail.toLowerCase() ? (
+                        <span className="text-xs text-muted-foreground">Owner</span>
+                      ) : (
+                        <Switch
+                          checked={!s.disabled}
                           disabled={toggleDisabled.isPending}
-                          className={s.disabled ? "text-emerald-500" : "text-destructive"}
-                          onClick={() => toggleDisabled.mutate({ userId: s.id, disabled: !s.disabled })}
-                        >
-                          {s.disabled ? <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> : <Ban className="mr-1.5 h-3.5 w-3.5" />}
-                          {s.disabled ? "Enable" : "Disable"}
-                        </Button>
+                          aria-label={s.disabled ? "Make active" : "Make in-active"}
+                          onCheckedChange={(on) =>
+                            toggleDisabled.mutate({ userId: s.id, disabled: !on })
+                          }
+                        />
                       )}
                     </TableCell>
                   </TableRow>
@@ -504,64 +471,6 @@ function AdminPage() {
           <AdminAutomation />
         </TabsContent>
       </Tabs>
-
-      {/* Edit subscriber dialog */}
-      <Dialog
-        open={!!editingSubscriber}
-        onOpenChange={(open) => !open && setEditingSubscriber(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit subscriber</DialogTitle>
-          </DialogHeader>
-          {editingSubscriber && (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">{editingSubscriber.email}</p>
-              <div className="space-y-2">
-                <Label>Plan</Label>
-                <Select value={editPlan} onValueChange={(v) => setEditPlan(v as Plan)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="starter">Starter</SelectItem>
-                    <SelectItem value="growth">Growth</SelectItem>
-                    <SelectItem value="scale">Scale</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Status</Label>
-                <Select
-                  value={editStatus}
-                  onValueChange={(v) => setEditStatus(v as "active" | "cancelled")}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                This is a manual admin override (e.g. comping an account) — it does not charge or
-                refund anything via Razorpay.
-              </p>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setEditingSubscriber(null)}>
-              Cancel
-            </Button>
-            <Button onClick={() => editSub.mutate()} disabled={editSub.isPending}>
-              {editSub.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

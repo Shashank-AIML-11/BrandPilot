@@ -15,14 +15,14 @@ type MeLike =
   | undefined;
 
 /**
- * Returns the Scale plan when this user should get the agency view, else
- * undefined. The root account is treated as Scale — the same rule the
- * server applies in getGenerationEntitlement().
+ * Returns the user's plan when it includes more than one brand (Growth: 2, Scale: 20), so they
+ * get the multi-brand view; else undefined. The root account is treated as Scale — the same
+ * rule the server applies in getGenerationEntitlement().
  */
 export function agencyPlanFor(me: MeLike): Plan | undefined {
   if (isRootEmail(me?.profile?.email)) return planById("scale");
   const plan = planById(me?.activeSubscription?.plan);
-  return plan?.id === "scale" ? plan : undefined;
+  return plan && plan.brandProfileLimit > 1 ? plan : undefined;
 }
 
 export interface AgencyBrand {

@@ -42,7 +42,7 @@ function AddBrandPage() {
       <div className="mx-auto max-w-lg space-y-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Add brand</h1>
         <p className="text-muted-foreground">
-          Managing several brands is part of the Scale plan.
+          Managing several brands is part of the Growth and Scale plans.
         </p>
         <Button asChild>
           <Link to="/pricing">See plans</Link>

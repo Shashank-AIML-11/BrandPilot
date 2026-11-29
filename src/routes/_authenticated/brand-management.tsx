@@ -141,7 +141,7 @@ function BrandManagementPage() {
       <div className="mx-auto max-w-xl py-16 text-center">
         <h1 className="font-display text-2xl font-bold">Brand Management</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Managing and archiving several brands is part of the Scale plan.
+          Managing and archiving several brands is part of the Growth and Scale plans.
         </p>
         <Button className="mt-5" asChild>
           <Link to="/pricing">See plans</Link>

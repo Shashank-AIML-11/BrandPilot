@@ -104,8 +104,8 @@ export function ContentDetailDialog({
   const [imageUrl, setImageUrl] = useState<string | null>(() => cachedMediaUrl(item?.image_url));
   const [videoUrl, setVideoUrl] = useState<string | null>(() => cachedMediaUrl(item?.video_url));
   // Click the preview to see it larger; click anywhere on the large view to close it.
-  const [zoomed, setZoomed] = useState(false);
-  useEffect(() => setZoomed(false), [item?.id]);
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null);
+  useEffect(() => setZoomUrl(null), [item?.id]);
 
   // Prefetched during the month load, so this paints synchronously from cache.
   useEffect(() => {
@@ -315,7 +315,7 @@ export function ContentDetailDialog({
                 src={imageUrl}
                 alt={item.title}
                 title="Click to enlarge"
-                onClick={() => setZoomed(true)}
+                onClick={() => setZoomUrl(imageUrl)}
                 className="mx-auto max-h-[52vh] w-auto max-w-full cursor-zoom-in rounded-xl border border-border object-contain"
               />
             ) : (
@@ -332,6 +332,7 @@ export function ContentDetailDialog({
           <CarouselSlides
             slides={item.carousel_slides ?? []}
             imagePaths={item.carousel_image_urls ?? []}
+            onZoom={setZoomUrl}
           />
         )}
 
@@ -357,16 +358,16 @@ export function ContentDetailDialog({
 
         </div>
       </DialogContent>
-      {zoomed && imageUrl && typeof document !== "undefined"
+      {zoomUrl && typeof document !== "undefined"
         ? createPortal(
             <div
               role="dialog"
               aria-label="Enlarged preview. Click anywhere to close."
-              onClick={() => setZoomed(false)}
+              onClick={() => setZoomUrl(null)}
               style={{ pointerEvents: "auto" }}
               className="fixed inset-0 z-[200] flex cursor-zoom-out items-center justify-center bg-black/90 p-4"
             >
-              <img src={imageUrl} alt={item?.title ?? "Preview"} className="max-h-[94vh] max-w-[94vw] object-contain" />
+              <img src={zoomUrl} alt={item?.title ?? "Preview"} className="max-h-[94vh] max-w-[94vw] object-contain" />
             </div>,
             document.body,
           )
@@ -378,9 +379,11 @@ export function ContentDetailDialog({
 function CarouselSlides({
   slides,
   imagePaths,
+  onZoom,
 }: {
   slides: Array<{ headline?: string; subtext?: string }>;
   imagePaths: string[];
+  onZoom: (url: string) => void;
 }) {
   const [urls, setUrls] = useState<Record<number, string | null>>({});
 
@@ -420,10 +423,12 @@ function CarouselSlides({
               <img
                 src={url}
                 alt={slide.headline ?? `Slide ${i + 1}`}
-                className="aspect-square w-full rounded-lg object-cover"
+                title="Click to enlarge"
+                onClick={() => onZoom(url)}
+                className="aspect-[4/5] w-full cursor-zoom-in rounded-lg object-contain"
               />
             ) : (
-              <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted/20">
+              <div className="flex aspect-[4/5] w-full items-center justify-center rounded-lg bg-muted/20">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
               </div>
             )}

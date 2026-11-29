@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Gift, Loader2, Wallet } from "lucide-react";
@@ -193,6 +193,16 @@ function PayoutDetailsForm({
 export function AffiliateDashboard() {
   const queryClient = useQueryClient();
   const [editingDetails, setEditingDetails] = useState(false);
+  // "Request payout" pressed before payout details exist: highlight the message and the empty fields for a while.
+  const [nudge, setNudge] = useState(0);
+  const [nudgeActive, setNudgeActive] = useState(false);
+  const detailsRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (nudge === 0) return;
+    setNudgeActive(true);
+    const t = window.setTimeout(() => setNudgeActive(false), 8000);
+    return () => window.clearTimeout(t);
+  }, [nudge]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: QUERY_KEY,
@@ -229,12 +239,19 @@ export function AffiliateDashboard() {
     return <p className="text-sm text-destructive">Could not load your affiliate details.</p>;
   }
 
-  const canRequest =
-    data.payoutDetails !== null &&
-    data.availablePaise >= data.minPayoutPaise &&
-    !payout.isPending;
+  // Without payout details the button stays clickable: pressing it points at the empty fields.
+  const missingDetails = data.payoutDetails === null;
+  const requestDisabled = payout.isPending || (!missingDetails && data.availablePaise < data.minPayoutPaise);
+  const onRequestPayout = () => {
+    if (missingDetails) {
+      setNudge((n) => n + 1);
+      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    payout.mutate();
+  };
   const payoutHint = !data.payoutDetails
-    ? "Save your payout details below to request a payout."
+    ? "Save your payout details to request a payout."
     : data.availablePaise < data.minPayoutPaise
       ? `You can request a payout once your available balance reaches ${formatPaise(data.minPayoutPaise)}.`
       : `Request ${formatPaise(data.availablePaise)} to your ${data.payoutDetails.method === "upi" ? "UPI ID" : "bank account"}.`;
@@ -311,16 +328,25 @@ export function AffiliateDashboard() {
           <Tile label="Paid out" value={formatPaise(data.paidPaise)} hint="Sent to you" />
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button onClick={() => payout.mutate()} disabled={!canRequest}>
+          <Button onClick={onRequestPayout} disabled={requestDisabled}>
             {payout.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Request payout
           </Button>
-          <p className="text-sm text-muted-foreground">{payoutHint}</p>
+          <p
+            key={nudge}
+            className={
+              nudgeActive
+                ? "nudge-attention rounded-md px-2 py-1 text-sm font-medium text-[oklch(0.79_0.166_76)]"
+                : "text-sm text-muted-foreground"
+            }
+          >
+            {payoutHint}
+          </p>
         </div>
       </section>
 
       {/* 4. Payout details */}
-      <section className="surface space-y-4 p-6">
+      <section ref={detailsRef} className={`surface space-y-4 p-6 ${nudgeActive ? "empty-glow" : ""}`}>
         <h2 className="font-semibold">Payout details</h2>
         {data.payoutDetails && !editingDetails ? (
           <div className="flex flex-wrap items-center justify-between gap-3">

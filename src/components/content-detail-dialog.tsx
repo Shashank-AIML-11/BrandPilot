@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { publishContentItem } from "@/lib/channels.functions";
@@ -102,6 +103,9 @@ export function ContentDetailDialog({
   const queryClient = useQueryClient();
   const [imageUrl, setImageUrl] = useState<string | null>(() => cachedMediaUrl(item?.image_url));
   const [videoUrl, setVideoUrl] = useState<string | null>(() => cachedMediaUrl(item?.video_url));
+  // Click the preview to see it larger; click anywhere on the large view to close it.
+  const [zoomed, setZoomed] = useState(false);
+  useEffect(() => setZoomed(false), [item?.id]);
 
   // Prefetched during the month load, so this paints synchronously from cache.
   useEffect(() => {
@@ -310,7 +314,9 @@ export function ContentDetailDialog({
               <img
                 src={imageUrl}
                 alt={item.title}
-                className="mx-auto max-h-[52vh] w-auto max-w-full rounded-xl border border-border object-contain"
+                title="Click to enlarge"
+                onClick={() => setZoomed(true)}
+                className="mx-auto max-h-[52vh] w-auto max-w-full cursor-zoom-in rounded-xl border border-border object-contain"
               />
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-8 text-center">
@@ -338,8 +344,8 @@ export function ContentDetailDialog({
         )}
 
         {item.video_script && (
-          <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-5 font-mono text-xs leading-relaxed">
-            {item.video_script}
+          <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm leading-relaxed">
+            {item.video_script.replace(/^\s*\[(?:HOOK|BODY|CTA)\]\s*/gim, "").trim()}
           </article>
         )}
 
@@ -356,6 +362,20 @@ export function ContentDetailDialog({
 
         </div>
       </DialogContent>
+      {zoomed && imageUrl && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-label="Enlarged preview. Click anywhere to close."
+              onClick={() => setZoomed(false)}
+              style={{ pointerEvents: "auto" }}
+              className="fixed inset-0 z-[200] flex cursor-zoom-out items-center justify-center bg-black/90 p-4"
+            >
+              <img src={imageUrl} alt={item?.title ?? "Preview"} className="max-h-[94vh] max-w-[94vw] object-contain" />
+            </div>,
+            document.body,
+          )
+        : null}
     </Dialog>
   );
 }

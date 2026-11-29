@@ -501,7 +501,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
       imageClips.push({
         asset: { type: "video", src: sc.videoUrl, volume: 0 },
         ...timing(i),
-        fit: "cover",
+        fit: "crop",
         width: W,
         height: H,
         position: "center",
@@ -535,14 +535,14 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
         imageClips.push({
           asset: { type: "image", src: sc.imageUrl },
           ...timing(i),
-          fit: "cover",
+          fit: "crop",
           width: W,
           height: Math.round(H * 0.56),
           position: "top",
           effect: "zoomIn",
         });
       } else {
-        imageClips.push({ asset: { type: "image", src: sc.imageUrl }, ...timing(i), fit: "cover", effect: "zoomIn", transition: { in: "fade", out: "fade" } });
+        imageClips.push({ asset: { type: "image", src: sc.imageUrl }, ...timing(i), fit: "crop", effect: "zoomIn", transition: { in: "fade", out: "fade" } });
       }
     }
   });

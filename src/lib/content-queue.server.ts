@@ -59,6 +59,44 @@ export async function processGenerationQueue(admin: AdminClient, userId?: string
   if (jobError) throw new Error(jobError.message);
   if (!job) return { job: null as string | null, generated: 0 };
 
+  // Only one runner may work on a job at a time. The browser and the scheduled hook both call this;
+  // without the claim they can pick up the same job together, write every piece twice and spend the
+  // model and image credits twice.
+  if (!(await claimJob(admin, job.id))) return { job: job.id, generated: 0, busy: true as const };
+  try {
+    return await runJob(admin, job);
+  } finally {
+    await releaseJob(admin, job.id);
+  }
+}
+
+type JobRow = Database["public"]["Tables"]["content_generation_jobs"]["Row"];
+const LOCK_MINUTES = 4;
+
+/** Takes the job for this runner. False when another runner holds it. Works even before the lock column exists. */
+async function claimJob(admin: AdminClient, jobId: string): Promise<boolean> {
+  const now = new Date();
+  const until = new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString();
+  const { data, error } = await admin
+    .from("content_generation_jobs")
+    .update({ locked_until: until } as never)
+    .eq("id", jobId)
+    .or(`locked_until.is.null,locked_until.lt.${now.toISOString()}`)
+    .select("id");
+  if (error) {
+    // the migration has not been run yet: carry on without the lock rather than stop generating
+    console.warn("[generate] job lock unavailable:", error.message);
+    return true;
+  }
+  return (data ?? []).length > 0;
+}
+
+async function releaseJob(admin: AdminClient, jobId: string) {
+  const { error } = await admin.from("content_generation_jobs").update({ locked_until: null } as never).eq("id", jobId);
+  if (error) console.warn("[generate] job unlock failed:", error.message);
+}
+
+async function runJob(admin: AdminClient, job: JobRow) {
   const pending = (job.pending_dates ?? []).slice(0, DAYS_PER_CYCLE);
 
   if (!pending.length) {

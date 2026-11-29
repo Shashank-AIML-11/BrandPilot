@@ -122,10 +122,12 @@ export interface RuleFinding {
 
 const STORY = /\b([Mm]eet [A-Z][a-z]+|[A-Z][a-z]+['’]s (?:story|journey|win|result)|went from \d|real stories?|success stor(?:y|ies)|a customer (?:said|told)|one of our (?:customers|clients|students|patients|parents))\b/;
 const PLACEHOLDER_RE = /\[(?!(?:HOOK|BODY|CTA)\])[A-Za-z][^\]\n]{0,30}\]/i;
-const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|faster than ever|in (?:just )?(?:a few |\d+ )?seconds|in just (?:an? |one |\d+ )(?:hour|minute)s?|in half|half the (?:time|cost)|twice as fast|\d+x faster|100% (?:safe|natural|effective|secure))\b/i;
+const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|faster than ever|in (?:just )?(?:a few |\d+ )?seconds|in just (?:an? |one |\d+ )(?:hour|minute)s?|in half|half the (?:time|cost)|twice as fast|\d+x faster|100% (?:safe|natural|effective|secure)|(?:magic(?:al)?|miracle|game[- ]chang(?:er|ing)|revolutionary|unbelievable)|(?:save[sd]?|saving) (?:you )?(?:hours|an hour|one hour|\d+ hours)|(?:an|one|1)[- ]hour (?:tip|fix|trick|win))\b/i;
 // Health and speed promises are never allowed on the brand's say-so: a compliance note that says
 // "never promise pain-free" mentions the word too, so the brand text cannot clear them.
 const HARD_RISK_RE = /\b(pain[- ]?free|painless|no pain|zero pain|cures?|instant(?:ly)?|same[- ]day (?:cash|payment|results?)|overnight results?)/i;
+// An offer the brand never made ("free trial", "free demo") is an invented offer unless its own text mentions it.
+const INVENTED_OFFER_RE = /\bfree (?:trial|demo|sample|shipping|delivery|gift|audit|session|class|consultation|x-?ray|quote)\b|\b\d+[- ]?(?:hour|hr|day)s? (?:free )?trial\b|\bmoney[- ]back\b/i;
 const FESTIVAL_RE = /diwali|dhanteras|holi\b|christmas|new year|raksha bandhan|rakhi|eid\b|navratri|dussehra|ganesh chaturthi|valentine|black friday|pongal|sankranti|onam|janmashtami|karwa chauth/i;
 
 
@@ -209,6 +211,8 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
   // The brand's own value propositions, products and keywords may use its words; compliance notes that forbid them do not count.
   const ownWords = `${brandLine(brandText, /Value propositions[^\n:]*:\s*([^\n]+)/i)} ${brandLine(brandText, /Products & services[^\n:]*:\s*([^\n]+)/i)} ${brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i)}`.toLowerCase();
   if (hard && !ownWords.includes(hard.toLowerCase())) out.push(`a promise the brand cannot make (${hard})`);
+  const offerWord = t.match(INVENTED_OFFER_RE)?.[0];
+  if (offerWord && !brandText.toLowerCase().includes(offerWord.toLowerCase())) out.push(`an offer the brand never made (${offerWord})`);
   const fest = t.match(FESTIVAL_RE)?.[0];
   if (fest && date && !near.toLowerCase().includes(fest.toLowerCase().split(/\s+/)[0]!)) out.push(`mentions "${fest}" but no such occasion is near ${date}`);
   return out;
@@ -317,8 +321,10 @@ export function finalizeRows(rows: Row[], brandText: string): void {
       if (/^\s*#/.test(lastLine)) { capLines[capLines.length - 1] = fixHashtags(lastLine); r["caption"] = capLines.join("\n"); }
     }
     // X posts are at most 280 characters: cut at the last full sentence or word that fits
-    if (type === "twitter_post" && text(r["caption"]).length > 270) {
-      const cap = text(r["caption"]).slice(0, 270);
+    const tagLen = type === "twitter_post" ? text(r["hashtags"]).length + 1 : 0;
+    const xLimit = 270 - tagLen;
+    if (type === "twitter_post" && text(r["caption"]).length > xLimit) {
+      const cap = text(r["caption"]).slice(0, xLimit);
       const sentenceEnd = Math.max(cap.lastIndexOf(". "), cap.lastIndexOf("! "), cap.lastIndexOf("? "));
       r["caption"] = sentenceEnd > 80 ? cap.slice(0, sentenceEnd + 1).trim() : cap.replace(/\s+\S*$/, "").replace(/[,;:\-]$/, "") + ".";
     }
@@ -578,8 +584,12 @@ async function removeUnsupportedClaims(rows: Row[], brandText: string): Promise<
     .filter((x) => x.claims.length);
   if (!first.length) return 0;
   let fixed = 0;
-  // a piece the first rewrite did not fully clean (a missing focus keyword, say) gets one more rewrite
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // A piece the first rewrite did not fully clean (a missing focus keyword, say) is written again, up to
+  // three tries in all, within a time budget. Later tries start from scratch and vary more.
+  const startedAt = Date.now();
+  const budgetMs = Number(process.env["CONTENT_RETRY_BUDGET_MS"] ?? 60000) || 60000;
+  for (let attempt = 0; attempt < 3; attempt++) {
+  if (attempt > 0 && Date.now() - startedAt > budgetMs) break;
   const bad = attempt === 0 ? first : first.map((x) => ({ ...x, claims: unsupportedClaims(x.r, brandText) })).filter((x) => x.claims.length);
   if (!bad.length) break;
   try {
@@ -589,9 +599,9 @@ async function removeUnsupportedClaims(rows: Row[], brandText: string): Promise<
     const res = await withTimeout(
       chatJSON<{ items?: Array<{ id: number; title: string; caption: string; script: string }> }>(
         CLAIM_FIX_SYSTEM,
-        `BRAND INFORMATION:\n${brandText.slice(0, 5500)}\n\nPIECES:\n\n${list}\n\nReturn one item per piece with the same id.`,
+        `BRAND INFORMATION:\n${brandText.slice(0, 5500)}\n\nPIECES:\n\n${list}\n\n${attempt > 0 ? "An earlier rewrite still broke these rules. Write each piece again from scratch on the same topic, using only facts in the brand information. " : ""}Return one item per piece with the same id.`,
         CLAIM_FIX_SCHEMA as never,
-        { reasoningEffort: "low", maxTokens: 3500 },
+        { reasoningEffort: "low", maxTokens: 3500, ...(attempt > 0 ? { temperature: 0.8 } : {}) },
       ),
       Number(process.env["CONTENT_QUALITY_TIMEOUT_MS"] ?? 25000) || 25000,
     );

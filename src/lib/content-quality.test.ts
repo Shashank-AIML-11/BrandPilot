@@ -275,3 +275,16 @@ describe("hashtags", () => {
     expect(fixHashtags("#cafe to work from #BrewBarrel #brunch Bengaluru")).toBe("#cafeToWorkFrom #BrewBarrel #brunchBengaluru");
   });
 });
+
+describe("invented offers, hype and time promises", () => {
+  const b = "Business name: LedgerLoop\nCurrent offers (promote only these): Free plan for freelancers\nFocus keywords (must appear naturally): GST invoice software";
+  const r = (caption: string) => ({ title: "Invoices", caption: `${caption} GST invoice software`, scheduled_date: "2026-12-10" }) as never;
+  it("flags a free trial the brand never offered, but not its own free plan", () => {
+    expect(unsupportedClaims(r("Start your 24-hour free trial today."), b).join(" ")).toMatch(/offer the brand never made|not in the brand/);
+    expect(unsupportedClaims(r("Start on the free plan for freelancers."), b)).toEqual([]);
+  });
+  it("flags hype words and hours-saved promises", () => {
+    expect(unsupportedClaims(r("A little magic for your invoices."), b).join(" ")).toMatch(/promise the brand never made/);
+    expect(unsupportedClaims(r("Save hours every week on billing."), b).join(" ")).toMatch(/promise the brand never made/);
+  });
+});

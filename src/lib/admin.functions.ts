@@ -126,7 +126,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     let approvedSet: Set<string> | null = null;
     if (approvalRequired()) {
       const { data: ap } = await supabaseAdmin.from("profiles").select("id").not("approved_at" as never, "is", null);
-      approvedSet = new Set(((ap as Array<{ id: string }>) ?? []).map((r) => r.id));
+      approvedSet = new Set((((ap as unknown as Array<{ id: string }> | null) ?? [])).map((r) => r.id));
       for (const r of roleRows) if (r.user_id && (r.role === "admin" || r.role === "root")) approvedSet.add(r.user_id);
     }
     const visibleUsers = [...profileRows, ...extraUsers].filter((p) => !approvedSet || approvedSet.has(p.id) || isRootEmail(p.email));

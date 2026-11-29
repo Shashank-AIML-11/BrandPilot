@@ -343,11 +343,6 @@ export function ContentDetailDialog({
           </article>
         )}
 
-        {item.video_script && (
-          <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm leading-relaxed">
-            {item.video_script.replace(/^\s*\[(?:HOOK|BODY|CTA)\]\s*/gim, "").trim()}
-          </article>
-        )}
 
         {item.caption && (
           <div className="rounded-xl border border-border p-4">

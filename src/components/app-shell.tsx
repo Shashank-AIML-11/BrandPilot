@@ -1,3 +1,4 @@
+import { TermsGate } from "@/components/terms-gate";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -463,6 +464,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="min-w-0 flex-1 overflow-x-clip px-4 py-3 sm:px-6">{children}</main>
+      <TermsGate />
     </div>
   );
 }

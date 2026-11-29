@@ -1,3 +1,4 @@
+import { rememberTermsTick } from "@/lib/terms";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -64,17 +65,6 @@ function AuthPage() {
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
-        // Only record consent for a fresh, active sign-in triggered from
-        // this page (guarded by agreedRef) — not for a session silently
-        // restored on load, which is handled by the getUser() branch below
-        // and should never overwrite an existing consent timestamp.
-        if (agreedRef.current) {
-          void supabase
-            .from("profiles")
-            .update({ terms_accepted_at: new Date().toISOString() } as never)
-            .eq("id", session.user.id)
-            .is("terms_accepted_at", null);
-        }
         enterApp();
       }
     });
@@ -97,6 +87,7 @@ function AuthPage() {
     setSocialBusy(provider);
     try {
       window.sessionStorage.setItem("LOVIZA-auth-redirect", next);
+      rememberTermsTick(provider);
      const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
@@ -132,6 +123,7 @@ function AuthPage() {
     }
     setBusy(true);
     try {
+      if (mode !== "forgot") rememberTermsTick(mode === "signup" ? "email_signup" : "email_signin");
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;

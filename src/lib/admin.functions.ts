@@ -150,7 +150,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
         id: p.id,
         email: p.email,
         fullName: p.full_name,
-        plan: paid ? sub?.plan ?? p.plan ?? "starter" : "starter",
+        plan: paid ? (sub?.plan ?? p.plan ?? "starter") : null,
         billingPeriod: !paid ? null : /year|annual/i.test(sub?.billing_period ?? "") ? "Annually" : "Monthly",
         amount: paid ? (sub?.price_cents ?? 0) / 100 : null,
         autoRenew,

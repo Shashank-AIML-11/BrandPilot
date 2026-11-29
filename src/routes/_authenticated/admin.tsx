@@ -277,7 +277,7 @@ function AdminPage() {
                       <div className="font-medium">{s.fullName || s.email}</div>
                       <div className="text-xs text-muted-foreground">{s.email}</div>
                     </TableCell>
-                    <TableCell className="capitalize">{s.plan}</TableCell>
+                    <TableCell className="capitalize">{s.plan ?? "No plan yet"}</TableCell>
                     <TableCell>{s.billingPeriod ?? "—"}</TableCell>
                     <TableCell>
                       {s.amount == null ? "—" : `₹${s.amount.toLocaleString("en-IN")}`}

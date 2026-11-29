@@ -82,7 +82,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
       supabaseAdmin.from("profiles").select("id, email, full_name, plan, created_at"),
       supabaseAdmin
         .from("subscriptions")
-        .select("user_id, plan, price_cents, billing_period, status, created_at")
+        .select("user_id, plan, price_cents, billing_period, status, created_at, current_period_end, auto_renew")
         .order("created_at", { ascending: false }),
       supabaseAdmin.from("content_items").select("id, status, type, impressions, clicks"),
       supabaseAdmin.from("user_roles").select("id, user_id, email, role, created_at"),
@@ -141,19 +141,25 @@ export const getAdminStats = createServerFn({ method: "POST" })
 
     const subscriberRows = visibleUsers.map((p) => {
       const sub = latestSubByUser.get(p.id);
+      const paid = sub?.status === "active";
+      const autoRenew = paid && !!(sub as { auto_renew?: boolean | null }).auto_renew;
+      const periodEnd = (sub as { current_period_end?: string | null } | undefined)?.current_period_end ?? null;
+      const fallbackEnd = paid && sub?.created_at ? estimateRenewal(sub.created_at, sub.billing_period) : null;
+      const end = paid ? periodEnd ?? fallbackEnd : null;
       return {
         id: p.id,
         email: p.email,
         fullName: p.full_name,
-        plan: sub?.plan ?? p.plan ?? "starter",
-        billingPeriod: sub?.billing_period ?? "monthly",
+        plan: paid ? sub?.plan ?? p.plan ?? "starter" : "starter",
+        billingPeriod: !paid ? null : /year|annual/i.test(sub?.billing_period ?? "") ? "Annually" : "Monthly",
+        amount: paid ? (sub?.price_cents ?? 0) / 100 : null,
+        autoRenew,
         status: sub?.status ?? "none",
         disabled: disabledIds.has(p.id),
-        startDate: sub?.created_at ?? null,
-        endDate:
-          sub?.status === "active" && sub.created_at
-            ? estimateRenewal(sub.created_at, sub.billing_period)
-            : null,
+        startDate: paid ? sub?.created_at ?? null : null,
+        // Auto-renew ON: no end date, only the next renewal. OFF: the plan stops at the end date.
+        endDate: paid && !autoRenew ? end : null,
+        nextRenewal: paid && autoRenew ? end : null,
       };
     });
 

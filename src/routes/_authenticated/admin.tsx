@@ -298,12 +298,14 @@ function AdminPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Subscriber</TableHead>
-                  <TableHead>User ID</TableHead>
                   <TableHead>Plan</TableHead>
-                  <TableHead>Cycle</TableHead>
+                  <TableHead>Billing</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Auto-renew</TableHead>
                   <TableHead>Start date</TableHead>
                   <TableHead>End date</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Next renewal on</TableHead>
+                  <TableHead>User status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -314,24 +316,17 @@ function AdminPage() {
                       <div className="font-medium">{s.fullName || s.email}</div>
                       <div className="text-xs text-muted-foreground">{s.email}</div>
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground" title={s.id}>
-                      {s.id}
-                    </TableCell>
                     <TableCell className="capitalize">{s.plan}</TableCell>
-                    <TableCell className="capitalize">{s.billingPeriod}</TableCell>
-                    <TableCell>{formatDate(s.startDate)}</TableCell>
-                    <TableCell>{s.status === "active" ? formatDate(s.endDate) : "Never"}</TableCell>
+                    <TableCell>{s.billingPeriod ?? "—"}</TableCell>
+                    <TableCell>{s.amount == null ? "—" : `₹${s.amount.toLocaleString("en-IN")}`}</TableCell>
                     <TableCell>
-                      {s.disabled ? (
-                        <Badge variant="destructive">Disabled</Badge>
-                      ) : (
-                        <Badge
-                          variant={s.status === "active" ? "default" : "secondary"}
-                          className="capitalize"
-                        >
-                          {s.status === "active" ? "Active" : s.status === "cancelled" ? "No paid plan" : s.status}
-                        </Badge>
-                      )}
+                      {s.billingPeriod == null ? "—" : <Badge variant={s.autoRenew ? "default" : "secondary"}>{s.autoRenew ? "ON" : "OFF"}</Badge>}
+                    </TableCell>
+                    <TableCell>{s.startDate ? formatDate(s.startDate) : "—"}</TableCell>
+                    <TableCell>{s.endDate ? formatDate(s.endDate) : "—"}</TableCell>
+                    <TableCell>{s.nextRenewal ? formatDate(s.nextRenewal) : "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant={s.disabled ? "destructive" : "default"}>{s.disabled ? "In-active" : "Active"}</Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button size="sm" variant="ghost" onClick={() => openEdit(s)}>
@@ -355,7 +350,7 @@ function AdminPage() {
                 ))}
                 {data.subscriberRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center text-muted-foreground">
                       No subscribers yet.
                     </TableCell>
                   </TableRow>

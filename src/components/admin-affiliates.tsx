@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import {
   adminAffiliateOverview,
+  adminRunPayoutsNow,
   adminVoidCommission,
   type AdminPayoutRow,
 } from "@/lib/affiliate.functions";
@@ -76,6 +77,21 @@ export function AdminAffiliates() {
     },
   });
 
+  const runNow = useMutation({
+    mutationFn: () => adminRunPayoutsNow(),
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      if (!r.configured) {
+        toast.error("RazorpayX is not set up yet (account number or keys missing in Vercel).");
+      } else {
+        toast.success(
+          `Done. New payouts: ${r.created}, sent: ${r.sent}, checked: ${r.reconciled}, skipped: ${r.skipped}`,
+        );
+      }
+    },
+    onError: (err) => toast.error(msg(err, "Could not run payouts")),
+  });
+
   if (isLoading) {
     return (
       <div className="flex h-40 items-center justify-center">
@@ -113,7 +129,18 @@ export function AdminAffiliates() {
       </div>
 
       <section className="space-y-3">
-        <h3 className="font-semibold">Payouts in progress ({open.length})</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">Payouts in progress ({open.length})</h3>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={runNow.isPending}
+            onClick={() => runNow.mutate()}
+          >
+            {runNow.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Run payouts now
+          </Button>
+        </div>
         {open.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nothing in progress. Payouts are sent automatically every day.

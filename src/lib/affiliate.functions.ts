@@ -408,6 +408,15 @@ export const adminAffiliateOverview = createServerFn({ method: "POST" })
     };
   });
 
+/** Owner only: run the daily payout job right now (handy for testing, and if a day was missed). */
+export const adminRunPayoutsNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertRoot(context);
+    const { runAutomaticPayouts } = await import("@/lib/payments/affiliate-payouts.server");
+    return runAutomaticPayouts();
+  });
+
 const voidInput = z.object({
   id: z.string().uuid(),
   reason: z.string().trim().min(3, "Give a short reason.").max(200),

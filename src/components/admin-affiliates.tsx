@@ -1,17 +1,14 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import {
   adminAffiliateOverview,
-  adminSettlePayout,
   adminVoidCommission,
   type AdminPayoutRow,
 } from "@/lib/affiliate.functions";
 import { formatPaise } from "@/lib/affiliate.shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -25,7 +22,11 @@ const KEY = ["admin-affiliates"];
 
 function formatDate(iso: string | null): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function msg(err: unknown, fallback: string) {
@@ -49,51 +50,7 @@ function PayTo({ p }: { p: AdminPayoutRow }) {
   );
 }
 
-function PayoutActions({ p }: { p: AdminPayoutRow }) {
-  const queryClient = useQueryClient();
-  const [reference, setReference] = useState("");
-
-  const settle = useMutation({
-    mutationFn: (action: "paid" | "rejected") =>
-      adminSettlePayout({
-        data: { id: p.id, action, reference: reference.trim() || undefined },
-      }),
-    onSuccess: (_r, action) => {
-      queryClient.invalidateQueries({ queryKey: KEY });
-      toast.success(action === "paid" ? "Marked as paid" : "Payout rejected");
-    },
-    onError: (err) => toast.error(msg(err, "Could not update the payout")),
-  });
-
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <Input
-        value={reference}
-        onChange={(e) => setReference(e.target.value)}
-        placeholder="UTR / reference"
-        className="h-8 w-40"
-        aria-label="Payment reference"
-      />
-      <Button size="sm" disabled={settle.isPending} onClick={() => settle.mutate("paid")}>
-        Mark paid
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={settle.isPending}
-        onClick={() => {
-          if (window.confirm("Reject this payout? The money returns to the affiliate's balance.")) {
-            settle.mutate("rejected");
-          }
-        }}
-      >
-        Reject
-      </Button>
-    </div>
-  );
-}
-
-/** Admin Portal tab (root only): pay affiliates and keep an eye on commissions. */
+/** Admin Portal tab (root only): payouts run automatically; this page shows them and the commissions. */
 export function AdminAffiliates() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
@@ -103,7 +60,9 @@ export function AdminAffiliates() {
 
   const voidIt = useMutation({
     mutationFn: (id: string) => {
-      const reason = window.prompt("Why is this commission being cancelled? (e.g. payment refunded)");
+      const reason = window.prompt(
+        "Why is this commission being cancelled? (e.g. payment refunded)",
+      );
       if (!reason) throw new Error("Cancelled");
       return adminVoidCommission({ data: { id, reason } });
     },
@@ -132,8 +91,8 @@ export function AdminAffiliates() {
     );
   }
 
-  const open = data.payouts.filter((p) => p.status === "requested");
-  const settled = data.payouts.filter((p) => p.status !== "requested");
+  const open = data.payouts.filter((p) => p.status === "requested" || p.status === "processing");
+  const settled = data.payouts.filter((p) => p.status !== "requested" && p.status !== "processing");
 
   return (
     <div className="space-y-8">
@@ -154,9 +113,11 @@ export function AdminAffiliates() {
       </div>
 
       <section className="space-y-3">
-        <h3 className="font-semibold">Payout requests ({open.length})</h3>
+        <h3 className="font-semibold">Payouts in progress ({open.length})</h3>
         {open.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No payouts waiting.</p>
+          <p className="text-sm text-muted-foreground">
+            Nothing in progress. Payouts are sent automatically every day.
+          </p>
         ) : (
           <Table>
             <TableHeader>
@@ -165,7 +126,7 @@ export function AdminAffiliates() {
                 <TableHead>Pay to</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
                 <TableHead>Requested</TableHead>
-                <TableHead>Action</TableHead>
+                <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -175,19 +136,21 @@ export function AdminAffiliates() {
                   <TableCell>
                     <PayTo p={p} />
                   </TableCell>
-                  <TableCell className="text-right font-medium">{formatPaise(p.amountPaise)}</TableCell>
-                  <TableCell>{formatDate(p.requestedAt)}</TableCell>
-                  <TableCell>
-                    <PayoutActions p={p} />
+                  <TableCell className="text-right font-medium">
+                    {formatPaise(p.amountPaise)}
                   </TableCell>
+                  <TableCell>{formatDate(p.requestedAt)}</TableCell>
+                  <TableCell className="capitalize">{p.status}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
         <p className="text-xs text-muted-foreground">
-          Send the money yourself (UPI / bank), then enter the UTR and press Mark paid. Payouts to
-          individuals can involve PAN, TDS or GST rules; check with your accountant.
+          Payouts go out automatically through RazorpayX once an affiliate's released balance
+          reaches the minimum (each commission is released 10 days after the customer's payment).
+          Nothing to do here. Payouts to individuals can involve PAN, TDS or GST rules; check with
+          your accountant.
         </p>
       </section>
 
@@ -251,7 +214,7 @@ export function AdminAffiliates() {
 
       {settled.length > 0 && (
         <section className="space-y-3">
-          <h3 className="font-semibold">Settled payouts</h3>
+          <h3 className="font-semibold">Completed payouts</h3>
           <Table>
             <TableHeader>
               <TableRow>
@@ -268,7 +231,7 @@ export function AdminAffiliates() {
                   <TableCell className="text-sm">{p.email ?? p.userId}</TableCell>
                   <TableCell className="text-right">{formatPaise(p.amountPaise)}</TableCell>
                   <TableCell className="capitalize">{p.status}</TableCell>
-                  <TableCell>{p.reference ?? "-"}</TableCell>
+                  <TableCell>{p.reference ?? p.failureReason ?? "-"}</TableCell>
                   <TableCell>{formatDate(p.settledAt)}</TableCell>
                 </TableRow>
               ))}

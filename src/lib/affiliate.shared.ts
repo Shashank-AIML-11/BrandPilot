@@ -3,12 +3,12 @@
 /** Share of every plan payment a referred customer makes that the affiliate earns. */
 export const AFFILIATE_COMMISSION_PERCENT = 20;
 /** Days a commission is held before it can be withdrawn (the refund window). */
-export const AFFILIATE_HOLD_DAYS = 30;
+export const AFFILIATE_HOLD_DAYS = 10;
 /** Smallest balance that can be withdrawn: INR 1,000, in paise. */
 export const AFFILIATE_MIN_PAYOUT_PAISE = 100_000;
 
 export type CommissionStatus = "approved" | "requested" | "paid" | "void";
-export type PayoutStatus = "requested" | "paid" | "rejected";
+export type PayoutStatus = "requested" | "processing" | "paid" | "rejected" | "failed";
 export type PayoutMethod = "upi" | "bank";
 
 /** Commission on a payment, in whole paise, rounded down (matches the database function). */
@@ -49,7 +49,7 @@ export function commissionLabel(status: CommissionStatus, availableAt: string, n
   if (status === "approved") {
     return Date.parse(availableAt) > now ? "On hold" : "Available";
   }
-  if (status === "requested") return "Payout requested";
+  if (status === "requested") return "Payout in progress";
   if (status === "paid") return "Paid";
   return "Cancelled";
 }

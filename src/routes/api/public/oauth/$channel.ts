@@ -17,16 +17,16 @@ export const Route = createFileRoute("/api/public/oauth/$channel")({
 
         if (!channel) return back("channel_error=Unknown+channel");
 
-        const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
+        const providerError =
+          url.searchParams.get("error_description") ?? url.searchParams.get("error");
         if (providerError) return back(`channel_error=${encodeURIComponent(providerError)}`);
 
         const code = url.searchParams.get("code");
         const rawState = url.searchParams.get("state");
         if (!code || !rawState) return back("channel_error=Missing+authorization+code");
 
-        const { unpackState, exchangeCode, describeAccount, saveConnection } = await import(
-          "@/lib/channels/oauth.server"
-        );
+        const { unpackState, exchangeCode, describeAccount, saveConnection } =
+          await import("@/lib/channels/oauth.server");
         const state = await unpackState(rawState);
         if (!state || state.channel !== channel) {
           return back("channel_error=This+connection+link+expired.+Please+try+again.");

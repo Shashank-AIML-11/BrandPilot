@@ -46,6 +46,7 @@ export interface AffiliatePayoutRow {
   requestedAt: string;
   settledAt: string | null;
   reference: string | null;
+  failureReason: string | null;
 }
 
 export interface AffiliateSummary {
@@ -100,7 +101,7 @@ export const getMyAffiliate = createServerFn({ method: "POST" })
         .limit(1000),
       d
         .from("affiliate_payouts")
-        .select("id, amount_paise, status, requested_at, settled_at, reference")
+        .select("id, amount_paise, status, requested_at, settled_at, reference, failure_reason")
         .eq("user_id", uid)
         .order("requested_at", { ascending: false })
         .limit(20),
@@ -127,7 +128,8 @@ export const getMyAffiliate = createServerFn({ method: "POST" })
     const det = detailsRes.data as Row | null;
     return {
       code: ((codeRes.data as Row | null)?.["code"] as string | undefined) ?? null,
-      discountPercent: ((codeRes.data as Row | null)?.["discount_percent"] as number | undefined) ?? 20,
+      discountPercent:
+        ((codeRes.data as Row | null)?.["discount_percent"] as number | undefined) ?? 20,
       referredCount: referredRes.count ?? 0,
       pendingPaise: pending,
       availablePaise: available,
@@ -158,6 +160,7 @@ export const getMyAffiliate = createServerFn({ method: "POST" })
         requestedAt: p["requested_at"] as string,
         settledAt: (p["settled_at"] as string | null) ?? null,
         reference: (p["reference"] as string | null) ?? null,
+        failureReason: (p["failure_reason"] as string | null) ?? null,
       })),
     };
   });
@@ -168,10 +171,7 @@ const payoutDetailsInput = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("upi"),
     accountName,
-    upiId: z
-      .string()
-      .trim()
-      .regex(UPI_ID_PATTERN, "Enter a valid UPI ID, like name@bank."),
+    upiId: z.string().trim().regex(UPI_ID_PATTERN, "Enter a valid UPI ID, like name@bank."),
   }),
   z.object({
     method: z.literal("bank"),
@@ -212,7 +212,13 @@ export const saveMyPayoutDetails = createServerFn({ method: "POST" })
             ifsc: data.ifsc,
             updated_at: new Date().toISOString(),
           };
-    const { error } = await d.from("affiliate_payout_details").upsert(row, { onConflict: "user_id" });
+    // New details mean RazorpayX must be given the new account too.
+    const { error } = await d
+      .from("affiliate_payout_details")
+      .upsert(
+        { ...row, rzpx_contact_id: null, rzpx_fund_account_id: null },
+        { onConflict: "user_id" },
+      );
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });
@@ -227,7 +233,15 @@ export const requestMyPayout = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     const r = data as { payout_id: string; amount_paise: number };
-    return { payoutId: r.payout_id, amountPaise: r.amount_paise };
+    // Pay it straight away through RazorpayX. If that is unreachable, the daily job sends it.
+    let outcome: "paid" | "processing" | "failed" | "skipped" = "skipped";
+    try {
+      const { sendPayout } = await import("@/lib/payments/affiliate-payouts.server");
+      outcome = await sendPayout(r.payout_id);
+    } catch (e) {
+      console.error("[payout] send failed", e);
+    }
+    return { payoutId: r.payout_id, amountPaise: r.amount_paise, outcome };
   });
 
 // ---------------------------------------------------------------------------
@@ -262,6 +276,7 @@ export interface AdminPayoutRow {
   settledAt: string | null;
   reference: string | null;
   note: string | null;
+  failureReason: string | null;
   details: PayoutDetails;
 }
 
@@ -295,7 +310,11 @@ export const adminAffiliateOverview = createServerFn({ method: "POST" })
     const d = await adminDb();
 
     const [payoutRes, commissionRes, allRes, attrRes] = await Promise.all([
-      d.from("affiliate_payouts").select("*").order("requested_at", { ascending: false }).limit(200),
+      d
+        .from("affiliate_payouts")
+        .select("*")
+        .order("requested_at", { ascending: false })
+        .limit(200),
       d
         .from("affiliate_commissions")
         .select("*")
@@ -317,12 +336,18 @@ export const adminAffiliateOverview = createServerFn({ method: "POST" })
       if (c["referred_user_id"]) ids.add(c["referred_user_id"] as string);
     }
     const { data: profiles } = ids.size
-      ? await d.from("profiles").select("id, email, full_name").in("id", [...ids])
+      ? await d
+          .from("profiles")
+          .select("id, email, full_name")
+          .in("id", [...ids])
       : { data: [] as Row[] };
     const byId = new Map<string, { email: string | null; name: string | null }>(
       ((profiles ?? []) as Row[]).map((p) => [
         p["id"] as string,
-        { email: (p["email"] as string | null) ?? null, name: (p["full_name"] as string | null) ?? null },
+        {
+          email: (p["email"] as string | null) ?? null,
+          name: (p["full_name"] as string | null) ?? null,
+        },
       ]),
     );
 
@@ -350,6 +375,7 @@ export const adminAffiliateOverview = createServerFn({ method: "POST" })
           requestedAt: p["requested_at"] as string,
           settledAt: (p["settled_at"] as string | null) ?? null,
           reference: (p["reference"] as string | null) ?? null,
+          failureReason: (p["failure_reason"] as string | null) ?? null,
           note: (p["note"] as string | null) ?? null,
           details: {
             method: (det["method"] as PayoutMethod) ?? "upi",
@@ -380,32 +406,6 @@ export const adminAffiliateOverview = createServerFn({ method: "POST" })
         referredCustomers: attrRes.count ?? 0,
       },
     };
-  });
-
-const settleInput = z.object({
-  id: z.string().uuid(),
-  action: z.enum(["paid", "rejected"]),
-  reference: z.string().trim().max(120).optional(),
-  note: z.string().trim().max(300).optional(),
-});
-
-export const adminSettlePayout = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => settleInput.parse(input))
-  .handler(async ({ data, context }) => {
-    await assertRoot(context);
-    if (data.action === "paid" && (data.reference?.length ?? 0) < 3) {
-      throw new Error("Enter the payment reference (UTR / transaction ID) before marking it paid.");
-    }
-    const d = await adminDb();
-    const { error } = await d.rpc("settle_affiliate_payout", {
-      p_payout: data.id,
-      p_action: data.action,
-      p_reference: data.reference ?? null,
-      p_note: data.note ?? null,
-    });
-    if (error) throw new Error(error.message);
-    return { ok: true as const };
   });
 
 const voidInput = z.object({

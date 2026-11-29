@@ -35,10 +35,12 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiPublicBlogBrandIdRouteImport } from './routes/api/public/blog/$brandId'
+import { Route as ApiPublicHooksAffiliatePayoutsRouteImport } from './routes/api/public/hooks/affiliate-payouts'
 import { Route as ApiPublicHooksPlanRenewalsRouteImport } from './routes/api/public/hooks/plan-renewals'
 import { Route as ApiPublicHooksProcessVideoQueueRouteImport } from './routes/api/public/hooks/process-video-queue'
 import { Route as ApiPublicOauthChannelRouteImport } from './routes/api/public/oauth/$channel'
 import { Route as ApiPublicWebhooksRazorpayRouteImport } from './routes/api/public/webhooks/razorpay'
+import { Route as ApiPublicWebhooksRazorpayxRouteImport } from './routes/api/public/webhooks/razorpayx'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -175,6 +177,12 @@ const ApiPublicBlogBrandIdRoute = ApiPublicBlogBrandIdRouteImport.update({
   path: '/api/public/blog/$brandId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksAffiliatePayoutsRoute =
+  ApiPublicHooksAffiliatePayoutsRouteImport.update({
+    id: '/api/public/hooks/affiliate-payouts',
+    path: '/api/public/hooks/affiliate-payouts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPlanRenewalsRoute =
   ApiPublicHooksPlanRenewalsRouteImport.update({
     id: '/api/public/hooks/plan-renewals',
@@ -196,6 +204,12 @@ const ApiPublicWebhooksRazorpayRoute =
   ApiPublicWebhooksRazorpayRouteImport.update({
     id: '/api/public/webhooks/razorpay',
     path: '/api/public/webhooks/razorpay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWebhooksRazorpayxRoute =
+  ApiPublicWebhooksRazorpayxRouteImport.update({
+    id: '/api/public/webhooks/razorpayx',
+    path: '/api/public/webhooks/razorpayx',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -225,10 +239,12 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
+  '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
   '/api/public/hooks/plan-renewals': typeof ApiPublicHooksPlanRenewalsRoute
   '/api/public/hooks/process-video-queue': typeof ApiPublicHooksProcessVideoQueueRoute
   '/api/public/oauth/$channel': typeof ApiPublicOauthChannelRoute
   '/api/public/webhooks/razorpay': typeof ApiPublicWebhooksRazorpayRoute
+  '/api/public/webhooks/razorpayx': typeof ApiPublicWebhooksRazorpayxRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -256,10 +272,12 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
+  '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
   '/api/public/hooks/plan-renewals': typeof ApiPublicHooksPlanRenewalsRoute
   '/api/public/hooks/process-video-queue': typeof ApiPublicHooksProcessVideoQueueRoute
   '/api/public/oauth/$channel': typeof ApiPublicOauthChannelRoute
   '/api/public/webhooks/razorpay': typeof ApiPublicWebhooksRazorpayRoute
+  '/api/public/webhooks/razorpayx': typeof ApiPublicWebhooksRazorpayxRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -289,10 +307,12 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
+  '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
   '/api/public/hooks/plan-renewals': typeof ApiPublicHooksPlanRenewalsRoute
   '/api/public/hooks/process-video-queue': typeof ApiPublicHooksProcessVideoQueueRoute
   '/api/public/oauth/$channel': typeof ApiPublicOauthChannelRoute
   '/api/public/webhooks/razorpay': typeof ApiPublicWebhooksRazorpayRoute
+  '/api/public/webhooks/razorpayx': typeof ApiPublicWebhooksRazorpayxRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -322,10 +342,12 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/blog/$brandId'
+    | '/api/public/hooks/affiliate-payouts'
     | '/api/public/hooks/plan-renewals'
     | '/api/public/hooks/process-video-queue'
     | '/api/public/oauth/$channel'
     | '/api/public/webhooks/razorpay'
+    | '/api/public/webhooks/razorpayx'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -353,10 +375,12 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/blog/$brandId'
+    | '/api/public/hooks/affiliate-payouts'
     | '/api/public/hooks/plan-renewals'
     | '/api/public/hooks/process-video-queue'
     | '/api/public/oauth/$channel'
     | '/api/public/webhooks/razorpay'
+    | '/api/public/webhooks/razorpayx'
   id:
     | '__root__'
     | '/'
@@ -385,10 +409,12 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/blog/$brandId'
+    | '/api/public/hooks/affiliate-payouts'
     | '/api/public/hooks/plan-renewals'
     | '/api/public/hooks/process-video-queue'
     | '/api/public/oauth/$channel'
     | '/api/public/webhooks/razorpay'
+    | '/api/public/webhooks/razorpayx'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -403,10 +429,12 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicBlogBrandIdRoute: typeof ApiPublicBlogBrandIdRoute
+  ApiPublicHooksAffiliatePayoutsRoute: typeof ApiPublicHooksAffiliatePayoutsRoute
   ApiPublicHooksPlanRenewalsRoute: typeof ApiPublicHooksPlanRenewalsRoute
   ApiPublicHooksProcessVideoQueueRoute: typeof ApiPublicHooksProcessVideoQueueRoute
   ApiPublicOauthChannelRoute: typeof ApiPublicOauthChannelRoute
   ApiPublicWebhooksRazorpayRoute: typeof ApiPublicWebhooksRazorpayRoute
+  ApiPublicWebhooksRazorpayxRoute: typeof ApiPublicWebhooksRazorpayxRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -593,6 +621,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBlogBrandIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/affiliate-payouts': {
+      id: '/api/public/hooks/affiliate-payouts'
+      path: '/api/public/hooks/affiliate-payouts'
+      fullPath: '/api/public/hooks/affiliate-payouts'
+      preLoaderRoute: typeof ApiPublicHooksAffiliatePayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/plan-renewals': {
       id: '/api/public/hooks/plan-renewals'
       path: '/api/public/hooks/plan-renewals'
@@ -619,6 +654,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/webhooks/razorpay'
       fullPath: '/api/public/webhooks/razorpay'
       preLoaderRoute: typeof ApiPublicWebhooksRazorpayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/razorpayx': {
+      id: '/api/public/webhooks/razorpayx'
+      path: '/api/public/webhooks/razorpayx'
+      fullPath: '/api/public/webhooks/razorpayx'
+      preLoaderRoute: typeof ApiPublicWebhooksRazorpayxRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -684,21 +726,13 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicBlogBrandIdRoute: ApiPublicBlogBrandIdRoute,
+  ApiPublicHooksAffiliatePayoutsRoute: ApiPublicHooksAffiliatePayoutsRoute,
   ApiPublicHooksPlanRenewalsRoute: ApiPublicHooksPlanRenewalsRoute,
   ApiPublicHooksProcessVideoQueueRoute: ApiPublicHooksProcessVideoQueueRoute,
   ApiPublicOauthChannelRoute: ApiPublicOauthChannelRoute,
   ApiPublicWebhooksRazorpayRoute: ApiPublicWebhooksRazorpayRoute,
+  ApiPublicWebhooksRazorpayxRoute: ApiPublicWebhooksRazorpayxRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

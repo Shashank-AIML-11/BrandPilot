@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Gift, Loader2, Wallet } from "lucide-react";
-import {
-  createMyReferral,
-} from "@/lib/referrals.functions";
+import { createMyReferral } from "@/lib/referrals.functions";
 import {
   getMyAffiliate,
   requestMyPayout,
@@ -37,7 +35,11 @@ const QUERY_KEY = ["my-affiliate"];
 
 function formatDate(iso: string | null): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -223,7 +225,13 @@ export function AffiliateDashboard() {
     mutationFn: () => requestMyPayout(),
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      toast.success(`Payout of ${formatPaise(r.amountPaise)} requested`);
+      toast.success(
+        r.outcome === "paid"
+          ? `${formatPaise(r.amountPaise)} has been sent to you`
+          : r.outcome === "failed"
+            ? "The payout could not be sent. Check your payout details and try again."
+            : `${formatPaise(r.amountPaise)} is on its way to you`,
+      );
     },
     onError: (err) => toast.error(errorMessage(err, "Could not request the payout")),
   });
@@ -241,7 +249,8 @@ export function AffiliateDashboard() {
 
   // Without payout details the button stays clickable: pressing it points at the empty fields.
   const missingDetails = data.payoutDetails === null;
-  const requestDisabled = payout.isPending || (!missingDetails && data.availablePaise < data.minPayoutPaise);
+  const requestDisabled =
+    payout.isPending || (!missingDetails && data.availablePaise < data.minPayoutPaise);
   const onRequestPayout = () => {
     if (missingDetails) {
       setNudge((n) => n + 1);
@@ -306,8 +315,9 @@ export function AffiliateDashboard() {
             becomes available.
           </li>
           <li>
-            Once your available balance reaches {formatPaise(data.minPayoutPaise)}, request a payout
-            to your UPI or bank account. The one-time pass does not earn commission.
+            Once your available balance reaches {formatPaise(data.minPayoutPaise)}, it is paid to
+            your UPI or bank account automatically. You can also press Request payout to get it
+            sooner. The one-time pass does not earn commission.
           </li>
         </ul>
       </section>
@@ -323,8 +333,16 @@ export function AffiliateDashboard() {
             value={formatPaise(data.pendingPaise)}
             hint={`Released after ${AFFILIATE_HOLD_DAYS} days`}
           />
-          <Tile label="Available" value={formatPaise(data.availablePaise)} hint="Ready to withdraw" />
-          <Tile label="Requested" value={formatPaise(data.requestedPaise)} hint="Waiting to be paid" />
+          <Tile
+            label="Available"
+            value={formatPaise(data.availablePaise)}
+            hint="Ready to withdraw"
+          />
+          <Tile
+            label="Requested"
+            value={formatPaise(data.requestedPaise)}
+            hint="Being sent to you"
+          />
           <Tile label="Paid out" value={formatPaise(data.paidPaise)} hint="Sent to you" />
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -346,7 +364,10 @@ export function AffiliateDashboard() {
       </section>
 
       {/* 4. Payout details */}
-      <section ref={detailsRef} className={`surface space-y-4 p-6 ${nudgeActive ? "empty-glow" : ""}`}>
+      <section
+        ref={detailsRef}
+        className={`surface space-y-4 p-6 ${nudgeActive ? "empty-glow" : ""}`}
+      >
         <h2 className="font-semibold">Payout details</h2>
         {data.payoutDetails && !editingDetails ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -419,12 +440,26 @@ export function AffiliateDashboard() {
               {data.payouts.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>{formatDate(p.requestedAt)}</TableCell>
-                  <TableCell className="text-right font-medium">{formatPaise(p.amountPaise)}</TableCell>
+                  <TableCell className="text-right font-medium">
+                    {formatPaise(p.amountPaise)}
+                  </TableCell>
                   <TableCell className="capitalize">
-                    <Badge variant={p.status === "paid" ? "default" : "secondary"}>{p.status}</Badge>
+                    <Badge
+                      variant={
+                        p.status === "paid"
+                          ? "default"
+                          : p.status === "failed"
+                            ? "destructive"
+                            : "secondary"
+                      }
+                    >
+                      {p.status === "requested" ? "processing" : p.status}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {p.reference ?? (p.settledAt ? formatDate(p.settledAt) : "-")}
+                    {p.reference ??
+                      p.failureReason ??
+                      (p.settledAt ? formatDate(p.settledAt) : "-")}
                   </TableCell>
                 </TableRow>
               ))}

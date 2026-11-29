@@ -1,21 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 async function runQueuePump(request: Request) {
-  // Vercel Cron Jobs can only send the standard Authorization header
-  // (Bearer <CRON_SECRET>), not a custom apikey header — so this
-  // route accepts EITHER: Vercel's cron secret (for the scheduled
-  // trigger) or the Supabase key (for any manual/service calls).
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env["CRON_SECRET"];
-  const isCronAuthorized =
-    !!cronSecret && authHeader === `Bearer ${cronSecret}`;
-
-  const providedKey = request.headers.get("apikey");
-  const expectedKey =
-    process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
-  const isApiKeyAuthorized = !!expectedKey && providedKey === expectedKey;
-
-  if (!isCronAuthorized && !isApiKeyAuthorized) {
+  // Only Vercel Cron (Authorization: Bearer <CRON_SECRET>) may start the queue. The public Supabase
+  // key is deliberately not accepted: anyone can read it from the website and burn paid credits.
+  const { isCronRequest } = await import("@/lib/cron-auth.server");
+  if (!isCronRequest(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -4,15 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 // Scheduled in vercel.json. Same auth as process-video-queue: Vercel's cron
 // sends "Authorization: Bearer <CRON_SECRET>".
 async function run(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env["CRON_SECRET"];
-  const isCronAuthorized = !!cronSecret && authHeader === `Bearer ${cronSecret}`;
-
-  const providedKey = request.headers.get("apikey");
-  const expectedKey = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
-  const isApiKeyAuthorized = !!expectedKey && providedKey === expectedKey;
-
-  if (!isCronAuthorized && !isApiKeyAuthorized) {
+  const { isCronRequest } = await import("@/lib/cron-auth.server");
+  if (!isCronRequest(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

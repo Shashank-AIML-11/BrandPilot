@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { PlanStatusBanner } from "@/components/plan-status-banner";
+import { ApprovalGate } from "@/components/approval-gate";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -13,9 +14,11 @@ export const Route = createFileRoute("/_authenticated")({
     return { user: data.user };
   },
   component: () => (
-    <AppShell>
-      <PlanStatusBanner />
-      <Outlet />
-    </AppShell>
+    <ApprovalGate>
+      <AppShell>
+        <PlanStatusBanner />
+        <Outlet />
+      </AppShell>
+    </ApprovalGate>
   ),
 });

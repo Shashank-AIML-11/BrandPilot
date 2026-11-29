@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireApproved as requireSupabaseAuth } from "@/integrations/supabase/approved-middleware";
 import { z } from "zod";
 
 const sendInput = z.object({

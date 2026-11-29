@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireApproved as requireSupabaseAuth } from "@/integrations/supabase/approved-middleware";
 
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg" };
 const MAX_BYTES = 1_500_000;

@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { BusinessGrowth } from "@/components/business-growth";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { AdminApprovals } from "@/components/admin-approvals";
 import { AdminReferrals } from "@/components/admin-referrals";
 import { AdminAffiliates } from "@/components/admin-affiliates";
 import { AdminAutomation } from "@/components/admin-automation";
@@ -279,6 +280,7 @@ function AdminPage() {
 
         {/* ===================== SUBSCRIBERS ===================== */}
         <TabsContent value="subscribers" className="pt-4">
+          <AdminApprovals />
           <div className="surface overflow-x-auto p-5">
             <Table>
               <TableHeader>

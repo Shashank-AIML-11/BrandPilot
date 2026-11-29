@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireApproved as requireSupabaseAuth } from "@/integrations/supabase/approved-middleware";
 
 const archiveInput = z.object({ brandId: z.string().uuid() });
 

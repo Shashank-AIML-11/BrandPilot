@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireApproved as requireSupabaseAuth } from "@/integrations/supabase/approved-middleware";
 
 /*
  * Server functions behind the Brand Profile page's Brand Brain features:

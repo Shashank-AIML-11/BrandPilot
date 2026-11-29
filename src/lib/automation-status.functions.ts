@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireApproved as requireSupabaseAuth } from "@/integrations/supabase/approved-middleware";
 
 /** The Admin Portal on/off switches, readable by any signed-in user (they override each person's own switch). */
 export const getAutomationStatus = createServerFn({ method: "POST" })

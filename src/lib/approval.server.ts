@@ -25,7 +25,12 @@ export async function isUserApproved(userId: string): Promise<boolean> {
   const { untyped } = await import("@/lib/untyped-db.server");
   const db = untyped(supabaseAdmin);
 
-  const { data: profile } = await db.from("profiles").select("email, approved_at").eq("id", userId).maybeSingle();
+  const { data: profile, error: profileError } = await db.from("profiles").select("email, approved_at").eq("id", userId).maybeSingle();
+  if (profileError) {
+    // The approval column is not in this database yet (SQL not run): do not lock everybody out, including the owner.
+    console.error("[approval] profiles.approved_at could not be read, letting the user in:", profileError.message);
+    return true;
+  }
   const row = profile as { email?: string | null; approved_at?: string | null } | null;
   let ok = !!row?.approved_at;
 

@@ -49,3 +49,12 @@ export async function isUserApproved(userId: string): Promise<boolean> {
   if (ok) approvedCache.set(userId, Date.now() + CACHE_MS);
   return ok;
 }
+
+/** Suspended by the admin? Checked on every request (no cache) so a suspension takes effect at once, on every site. */
+export async function isUserDisabled(userId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { untyped } = await import("@/lib/untyped-db.server");
+  const { data, error } = await untyped(supabaseAdmin).from("profiles").select("disabled_at").eq("id", userId).maybeSingle();
+  if (error) return false; // column not created yet: do not lock anybody out
+  return !!(data as { disabled_at?: string | null } | null)?.disabled_at;
+}

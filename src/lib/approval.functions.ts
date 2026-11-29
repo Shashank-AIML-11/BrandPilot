@@ -6,9 +6,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const getApprovalStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { approvalRequired, isUserApproved } = await import("@/lib/approval.server");
+    const { approvalRequired, isUserApproved, isUserDisabled } = await import("@/lib/approval.server");
     const required = approvalRequired();
-    return { required, approved: required ? await isUserApproved(context.userId) : true };
+    const disabled = await isUserDisabled(context.userId);
+    return { required, disabled, approved: required ? await isUserApproved(context.userId) : true };
   });
 
 async function assertAdminUser(userId: string) {

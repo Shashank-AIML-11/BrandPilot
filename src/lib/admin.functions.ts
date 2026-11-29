@@ -131,6 +131,14 @@ export const getAdminStats = createServerFn({ method: "POST" })
     }
     const visibleUsers = [...profileRows, ...extraUsers].filter((p) => !approvedSet || approvedSet.has(p.id) || isRootEmail(p.email));
 
+    // Suspended accounts (column may not exist yet: then nobody is suspended).
+    const disabledIds = new Set<string>();
+    {
+      const { untyped } = await import("@/lib/untyped-db.server");
+      const { data: dis } = await untyped(supabaseAdmin).from("profiles").select("id").not("disabled_at", "is", null);
+      for (const r of (dis as Array<{ id: string }> | null) ?? []) disabledIds.add(r.id);
+    }
+
     const subscriberRows = visibleUsers.map((p) => {
       const sub = latestSubByUser.get(p.id);
       return {
@@ -140,6 +148,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
         plan: sub?.plan ?? p.plan ?? "starter",
         billingPeriod: sub?.billing_period ?? "monthly",
         status: sub?.status ?? "none",
+        disabled: disabledIds.has(p.id),
         startDate: sub?.created_at ?? null,
         endDate:
           sub?.status === "active" && sub.created_at
@@ -287,6 +296,42 @@ export const editSubscriber = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
+  });
+
+/** Suspend or re-enable a subscriber. Takes effect on their very next click. */
+export const setSubscriberDisabled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid(), disabled: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (data.userId === context.userId) throw new Error("You cannot suspend your own account.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { untyped } = await import("@/lib/untyped-db.server");
+    const { isRootEmail } = await import("@/lib/root-email");
+    const { data: target } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const { data: roleRows } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", data.userId).in("role", ["admin", "root"]);
+    if (isRootEmail(target?.user?.email) || (roleRows ?? []).length > 0) {
+      throw new Error("Admin and root accounts cannot be suspended. Remove their role first.");
+    }
+    const { error } = await untyped(supabaseAdmin)
+      .from("profiles")
+      .upsert(
+        {
+          id: data.userId,
+          email: target?.user?.email ?? "",
+          disabled_at: data.disabled ? new Date().toISOString() : null,
+          disabled_by: data.disabled ? context.userId : null,
+        },
+        { onConflict: "id" },
+      );
+    if (error) throw new Error(/disabled_at/i.test(error.message) ? "Run the account-disable SQL on this database first." : error.message);
+    // Also stop them signing in again / refreshing their session (best effort).
+    try {
+      await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: data.disabled ? "876000h" : "none" });
+    } catch {
+      /* the app-level check above already blocks them */
+    }
+    return { ok: true as const };
   });
 
 export const getAutomationSettings = createServerFn({ method: "POST" })

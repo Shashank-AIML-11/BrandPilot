@@ -8,7 +8,10 @@ import { requireSupabaseAuth } from "./auth-middleware";
 export const requireApproved = createMiddleware({ type: "function" })
   .middleware([requireSupabaseAuth])
   .server(async ({ next, context }) => {
-    const { isUserApproved } = await import("@/lib/approval.server");
+    const { isUserApproved, isUserDisabled } = await import("@/lib/approval.server");
+    if (await isUserDisabled(context.userId)) {
+      throw new Error("Your account has been suspended. Please contact support.");
+    }
     if (!(await isUserApproved(context.userId))) {
       throw new Error("Your access is waiting for approval.");
     }

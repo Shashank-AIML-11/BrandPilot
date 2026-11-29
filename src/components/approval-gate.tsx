@@ -15,13 +15,35 @@ export function ApprovalGate({ children }: { children: ReactNode }) {
     queryKey: ["approval-status"],
     queryFn: () => getApprovalStatus(),
     retry: 1,
-    refetchInterval: (q) => (q.state.data && !q.state.data.approved ? 8000 : false),
+    refetchInterval: (q) => (q.state.data && (!q.state.data.approved || q.state.data.disabled) ? 8000 : 30000),
   });
 
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+  if (data?.disabled) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="surface max-w-md space-y-4 p-8 text-center">
+          <ShieldCheck className="mx-auto h-10 w-10 text-destructive" />
+          <h1 className="text-xl font-bold">Account suspended</h1>
+          <p className="text-sm text-muted-foreground">
+            Your access to LOVIZA is switched off. Please contact support to get it turned back on.
+          </p>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              window.location.href = "/auth";
+            }}
+          >
+            Sign out
+          </Button>
+        </div>
       </div>
     );
   }

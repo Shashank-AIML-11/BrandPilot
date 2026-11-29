@@ -11,6 +11,8 @@ import {
   Trash2,
   UserX,
   Pencil,
+  Ban,
+  CheckCircle2,
 } from "lucide-react";
 import {
   getAdminStats,
@@ -18,6 +20,7 @@ import {
   revokeRole,
   deleteUser,
   editSubscriber,
+  setSubscriberDisabled,
 } from "@/lib/admin.functions";
 
 import { Button } from "@/components/ui/button";
@@ -135,6 +138,15 @@ function AdminPage() {
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not update subscriber"),
+  });
+
+  const toggleDisabled = useMutation({
+    mutationFn: (v: { userId: string; disabled: boolean }) => setSubscriberDisabled({ data: v }),
+    onSuccess: (_r, v) => {
+      toast.success(v.disabled ? "Disabled. Their access is switched off now." : "Enabled. They can use LOVIZA again.");
+      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not change access"),
   });
 
   if (isLoading) {
@@ -310,18 +322,34 @@ function AdminPage() {
                     <TableCell>{formatDate(s.startDate)}</TableCell>
                     <TableCell>{s.status === "active" ? formatDate(s.endDate) : "Never"}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant={s.status === "active" ? "default" : "secondary"}
-                        className="capitalize"
-                      >
-                        {s.status}
-                      </Badge>
+                      {s.disabled ? (
+                        <Badge variant="destructive">Disabled</Badge>
+                      ) : (
+                        <Badge
+                          variant={s.status === "active" ? "default" : "secondary"}
+                          className="capitalize"
+                        >
+                          {s.status === "active" ? "Active" : s.status === "cancelled" ? "No paid plan" : s.status}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button size="sm" variant="ghost" onClick={() => openEdit(s)}>
                         <Pencil className="mr-1.5 h-3.5 w-3.5" />
                         Edit
                       </Button>
+                      {s.email.toLowerCase() !== data.primaryRootEmail.toLowerCase() && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={toggleDisabled.isPending}
+                          className={s.disabled ? "text-emerald-500" : "text-destructive"}
+                          onClick={() => toggleDisabled.mutate({ userId: s.id, disabled: !s.disabled })}
+                        >
+                          {s.disabled ? <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> : <Ban className="mr-1.5 h-3.5 w-3.5" />}
+                          {s.disabled ? "Enable" : "Disable"}
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

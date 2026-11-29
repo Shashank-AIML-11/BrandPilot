@@ -42,6 +42,18 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    // After a new deploy, an open tab can still point at files that no longer exist (404). Reload once to get the new ones.
+    const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+    if (/dynamically imported module|Importing a module script failed|Failed to fetch|ChunkLoadError|Loading chunk/i.test(text)) {
+      try {
+        if (window.sessionStorage.getItem("LOVIZA-chunk-reload") !== "1") {
+          window.sessionStorage.setItem("LOVIZA-chunk-reload", "1");
+          window.location.reload();
+        }
+      } catch {
+        /* storage blocked: the buttons below still work */
+      }
+    }
   }, [error]);
 
   return (

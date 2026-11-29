@@ -21,8 +21,7 @@ async function runQueuePump(request: Request) {
     const { processGenerationQueue } = await import("@/lib/content-queue.server");
     let generation: unknown = null;
     try {
-      if (process.env["VERCEL_ENV"] === "production")
-        generation = await processGenerationQueue(supabaseAdmin);
+      if (process.env["VERCEL_ENV"] === "production") generation = await processGenerationQueue(supabaseAdmin);
     } catch (error) {
       console.error(error);
     }
@@ -41,10 +40,7 @@ async function runQueuePump(request: Request) {
     const skipIds = new Set<string>();
     const total = { publishChecked: 0, publishPosted: 0, publishFailed: 0 };
     while (Date.now() - startedAt < budgetMs) {
-      const r = await processPublishQueue(supabaseAdmin as never, {
-        ignoreTime: !timeAware,
-        skipIds,
-      });
+      const r = await processPublishQueue(supabaseAdmin as never, { ignoreTime: !timeAware, skipIds });
       if (!r || r.publishChecked === 0) break;
       total.publishChecked += r.publishChecked;
       total.publishPosted += r.publishPosted;
@@ -83,9 +79,7 @@ async function runQueuePump(request: Request) {
   }
 
   // Default (manual / legacy): the full pass, as before.
-  let metrics: Awaited<
-    ReturnType<typeof import("@/lib/channels/metrics.server").syncPostMetrics>
-  > | null = null;
+  let metrics: Awaited<ReturnType<typeof import("@/lib/channels/metrics.server").syncPostMetrics>> | null = null;
   try {
     const { syncPostMetrics } = await import("@/lib/channels/metrics.server");
     metrics = await syncPostMetrics(supabaseAdmin as never);

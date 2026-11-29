@@ -120,7 +120,18 @@ export const getAdminStats = createServerFn({ method: "POST" })
       // The profile list is still shown if the auth listing is unavailable.
     }
 
-    const subscriberRows = [...profileRows, ...extraUsers].map((p) => {
+    // On the test site, people still waiting for approval are not subscribers yet.
+    const { approvalRequired } = await import("@/lib/approval.server");
+    const { isRootEmail } = await import("@/lib/root-email");
+    let approvedSet: Set<string> | null = null;
+    if (approvalRequired()) {
+      const { data: ap } = await supabaseAdmin.from("profiles").select("id").not("approved_at" as never, "is", null);
+      approvedSet = new Set(((ap as Array<{ id: string }>) ?? []).map((r) => r.id));
+      for (const r of roleRows) if (r.user_id && (r.role === "admin" || r.role === "root")) approvedSet.add(r.user_id);
+    }
+    const visibleUsers = [...profileRows, ...extraUsers].filter((p) => !approvedSet || approvedSet.has(p.id) || isRootEmail(p.email));
+
+    const subscriberRows = visibleUsers.map((p) => {
       const sub = latestSubByUser.get(p.id);
       return {
         id: p.id,
@@ -140,7 +151,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     return {
       isRoot: access.isRoot,
       primaryRootEmail: PRIMARY_ROOT_EMAIL,
-      subscribers: profileRows.length + extraUsers.length,
+      subscribers: visibleUsers.length,
       activeSubscriptions: active.length,
       expiredSubscriptions: expired.length,
       mrr: active.reduce((sum, s) => sum + (s.price_cents ?? 0), 0) / 100,

@@ -77,7 +77,7 @@ export function ProductPhotos({ brandId }: { brandId?: string | undefined }) {
           e.target.value = "";
         }}
       />
-      <Button type="button" size="sm" variant="secondary" onClick={() => fileRef.current?.click()} disabled={up.isPending}>
+      <Button type="button" size="sm" variant="secondary" className={photos.length === 0 ? "empty-glow-box" : ""} onClick={() => fileRef.current?.click()} disabled={up.isPending}>
         {up.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
         Upload product photos
       </Button>

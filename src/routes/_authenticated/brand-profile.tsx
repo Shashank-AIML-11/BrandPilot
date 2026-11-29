@@ -231,7 +231,7 @@ function BrandAssets({
               type="button"
               disabled={!logo?.url}
               onClick={() => preview.open({ name: "Brand logo", url: logo?.url, mime: "image/*" })}
-              className="flex h-16 w-28 cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-border bg-muted/30 disabled:cursor-default"
+              className={`flex h-16 w-28 cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-border bg-muted/30 disabled:cursor-default ${logo?.url ? "" : "empty-glow-box"}`}
               title={logo?.url ? "Click to preview" : undefined}
             >
               {logo?.url ? (
@@ -345,7 +345,7 @@ function BrandAssets({
             <p className="text-xs text-muted-foreground">
               PNG, JPG, SVG, WebP or PDF, up to 3 MB each, 20 per brand. The Brand Brain studies them to learn your look and feel.
             </p>
-            <Button type="button" size="sm" variant="secondary" onClick={() => assetRef.current?.click()} disabled={upAsset.isPending}>
+            <Button type="button" size="sm" variant="secondary" className={assets.length === 0 ? "empty-glow-box" : ""} onClick={() => assetRef.current?.click()} disabled={upAsset.isPending}>
               {upAsset.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
               Upload Brand Assets
             </Button>
@@ -658,7 +658,7 @@ function BrandProfilePage() {
   }
 
   return (
-    <div className="w-full space-y-5 pb-8">
+    <div className="empty-glow w-full space-y-5 pb-8">
       <div className="sticky top-12 z-20 -mx-4 -mt-3 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-baseline gap-3">
@@ -712,6 +712,7 @@ function BrandProfilePage() {
             <Input
               id="business_name"
               maxLength={120}
+              placeholder="Your business name"
               value={form.business_name}
               onChange={(e) => set("business_name", e.target.value)}
             />

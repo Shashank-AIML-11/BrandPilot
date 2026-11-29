@@ -214,3 +214,17 @@
 @media (prefers-reduced-motion: reduce) {
   .nudge-attention { animation: none; box-shadow: 0 0 0 3px oklch(0.79 0.166 76 / 0.6); }
 }
+
+/* Brand Profile: empty boxes breathe with a soft glow so it is clear what is still to fill in. */
+@keyframes empty-glow {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.79 0.166 76 / 0); border-color: var(--color-input); }
+  50% { box-shadow: 0 0 0 3px oklch(0.79 0.166 76 / 0.28); border-color: oklch(0.79 0.166 76 / 0.7); }
+}
+.empty-glow :is(input, textarea):placeholder-shown:not(:focus),
+.empty-glow-box {
+  animation: empty-glow 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .empty-glow :is(input, textarea):placeholder-shown:not(:focus),
+  .empty-glow-box { animation: none; border-color: oklch(0.79 0.166 76 / 0.6); }
+}

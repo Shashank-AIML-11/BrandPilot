@@ -1156,7 +1156,7 @@ function CalendarPage() {
 
                           {/* Network logo on the left (hover shows the posting time), action on the right */}
                           <div className="flex items-center justify-between px-1.5 pb-1.5">
-                            <PlatformIcon type={item.type} time={item.scheduled_time?.slice(0, 5) ?? null} />
+                            <PlatformIcon type={item.type} />
                             {reviewTab === "generated" && autopostOn && item.status === "posted" && (
                               <Badge className="bg-success text-[10px] text-success-foreground">Posted</Badge>
                             )}
@@ -1258,7 +1258,7 @@ function CalendarPage() {
                               </div>
                             )}
                             <span className="absolute bottom-0.5 right-0.5">
-                              <PlatformIcon type={item.type} time={item.scheduled_time?.slice(0, 5) ?? null} size={16} />
+                              <PlatformIcon type={item.type} size={16} />
                             </span>
                           </div>
                         );
@@ -1354,13 +1354,6 @@ function CalendarPage() {
                       >
                         {item.type}
                       </Badge>
-
-                      <span className="text-xs text-muted-foreground">
-                        {item.scheduled_time?.slice(
-                          0,
-                          5,
-                        )}
-                      </span>
 
                       {!item.enabled && (
                         <Badge

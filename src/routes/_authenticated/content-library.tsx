@@ -464,7 +464,7 @@ function ContentLibraryPage() {
                           <span className="text-xs text-muted-foreground">
                             {format(new Date(item.scheduled_date), "d MMM yyyy")}
                           </span>
-                          <PlatformIcon type={item.type} time={item.scheduled_time?.slice(0, 5) ?? null} size={22} />
+                          <PlatformIcon type={item.type} size={22} />
                         </div>
                       </div>
                     </button>

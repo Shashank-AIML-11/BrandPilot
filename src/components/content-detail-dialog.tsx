@@ -217,7 +217,7 @@ export function ContentDetailDialog({
                 {item.type}
               </Badge>
               <span className="text-xs text-muted-foreground">
-                {item.scheduled_date} · {item.scheduled_time?.slice(0, 5) ?? "—"}
+                {item.scheduled_date}
               </span>
               {item.status === "posted" ? (
                 <Badge variant="secondary">

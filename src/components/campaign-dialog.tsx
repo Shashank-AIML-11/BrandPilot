@@ -20,23 +20,32 @@ type Row = CampaignEntry & { key: number };
 
 /** The first 7 days of the LOVIZA launch plan. `day` counts from the start date (0 = start date). */
 const LAUNCH_PLAN: Array<{ day: number; type: string; time: string; topic: string }> = [
-  { day: 0, type: "linkedin_post", time: "09:00", topic: "Why I built LOVIZA: small businesses cannot keep up with posting every day. Invite readers to send their business name for a free week of content." },
-  { day: 0, type: "instagram_post", time: "20:00", topic: "LOVIZA will make a week of social media content for your business, free. Send us your business name." },
-  { day: 1, type: "linkedin_post", time: "09:00", topic: "One week of content for a cafe in 10 minutes: what LOVIZA produces from one Brand Profile (sample brand)." },
-  { day: 1, type: "instagram_post", time: "20:00", topic: "Before and after: a cafe's posting week by hand versus with LOVIZA." },
-  { day: 2, type: "linkedin_post", time: "09:00", topic: "Three reasons small business posts get no reach, and how to fix each one." },
-  { day: 2, type: "facebook_post", time: "11:00", topic: "A useful tip for local business owners: why consistent posting beats occasional big posts. No link, invite questions." },
-  { day: 2, type: "instagram_post", time: "20:00", topic: "The three most common reasons small business posts get no reach." },
-  { day: 3, type: "linkedin_post", time: "09:00", topic: "Founding Member offer for the first businesses to join LOVIZA, using the wording in Current offers exactly." },
-  { day: 3, type: "twitter_post", time: "10:00", topic: "Founding Members are open: the first businesses to join LOVIZA get the launch offer." },
-  { day: 3, type: "instagram_post", time: "20:00", topic: "Founding Member offer: who it is for and how to join LOVIZA." },
-  { day: 4, type: "linkedin_post", time: "08:30", topic: "For agencies and freelancers: resell LOVIZA to your clients and earn commission every month." },
-  { day: 4, type: "twitter_post", time: "10:00", topic: "Agencies and freelancers: add LOVIZA to your services and earn commission on every client." },
-  { day: 4, type: "instagram_post", time: "20:00", topic: "A sample week of content LOVIZA made for a small business, and what the owner had to do." },
-  { day: 5, type: "linkedin_post", time: "09:00", topic: "Live demo tonight at 7 PM: send your website and we will build your content live." },
-  { day: 5, type: "instagram_post", time: "18:00", topic: "Live demo at 7 PM today: send your website and watch LOVIZA build your content." },
-  { day: 6, type: "linkedin_post", time: "09:00", topic: "Week one with LOVIZA: what we learned from helping small businesses with their content." },
-  { day: 6, type: "instagram_post", time: "20:00", topic: "Thank you to the first businesses who tried LOVIZA this week." },
+  // Day 1: the promise and the free-week offer.
+  { day: 0, type: "linkedin_post", time: "09:00", topic: "Your brand can grow on autopilot. Set up once, and LOVIZA writes, designs, schedules and posts for you. Offer: send your website and get a week of content free (first 20 businesses, wording as in Current offers). Ask readers to reply with their website." },
+  { day: 0, type: "twitter_post", time: "10:00", topic: "Set up once. Never post again. Send your website and get a week of content free. First 20 businesses." },
+  { day: 0, type: "instagram_post", time: "20:00", topic: "Send us your website and we will make a week of content for your business, free. First 20 businesses only. Comment your business name." },
+  // Day 2: the case-study business starts (use only facts and numbers that are in the Brand Profile).
+  { day: 1, type: "linkedin_post", time: "09:00", topic: "Day 1 of 7: the real business we are running on autopilot this week, with zero effort from its owner. Show where they start today, using only facts and numbers in the Brand Profile." },
+  { day: 1, type: "instagram_post", time: "20:00", topic: "Day 1 of 7: meet the business LOVIZA is growing on autopilot this week. Where it starts today." },
+  // Day 3: show the work.
+  { day: 2, type: "linkedin_post", time: "09:00", topic: "The week LOVIZA built for the case-study business: posts for LinkedIn, Instagram, Facebook and X from one Brand Profile, and nobody wrote a post by hand." },
+  { day: 2, type: "facebook_post", time: "11:00", topic: "A tip for local business owners: pages go quiet because owners run out of time, not ideas. Set up your posting once and let it run. No link, invite questions." },
+  { day: 2, type: "instagram_post", time: "20:00", topic: "Day 3 of 7: a full week of posts made for our case-study business, without the owner writing a word." },
+  // Day 4: agencies and referrals.
+  { day: 3, type: "linkedin_post", time: "08:30", topic: "For agencies and freelancers: run content for many clients from one LOVIZA Scale account. Anyone can also earn 20% on every plan payment a referred customer makes, using their own referral link." },
+  { day: 3, type: "twitter_post", time: "10:00", topic: "Agencies: manage many clients' content from one account. Everyone: earn 20% on every payment your referrals make." },
+  { day: 3, type: "instagram_post", time: "20:00", topic: "Share your LOVIZA link and earn 20% on every plan payment your referrals make. How to find your link." },
+  // Day 5: useful teardown, no unverified numbers.
+  { day: 4, type: "linkedin_post", time: "09:00", topic: "What most small business pages are missing: a regular posting rhythm, one clear offer, one clear next step. How to fix each one." },
+  { day: 4, type: "facebook_post", time: "11:00", topic: "Three things to check on your business page today: when you last posted, whether your offer is clear, whether people know what to do next." },
+  { day: 4, type: "instagram_post", time: "20:00", topic: "Check your page in 60 seconds: last post, clear offer, clear next step." },
+  // Day 6: results so far (real numbers only).
+  { day: 5, type: "linkedin_post", time: "09:00", topic: "Day 6 of 7: how the case-study business is doing so far. Use only real results and numbers that are in the Brand Profile." },
+  { day: 5, type: "instagram_post", time: "18:00", topic: "Day 6 of 7: the results so far for our case-study business." },
+  // Day 7: results, annual offer, next 10 businesses.
+  { day: 6, type: "linkedin_post", time: "09:00", topic: "Week one results from the case-study business, and what we learned. Next: the following businesses to get a free week. Pay annually and save 40% (wording as in Current offers)." },
+  { day: 6, type: "twitter_post", time: "10:00", topic: "Week one done. Brand growth on autopilot, set up once. Pay annually and save 40%." },
+  { day: 6, type: "instagram_post", time: "20:00", topic: "Thank you to everyone who sent their website this week. Next free weeks open now. Pay annually and save 40%." },
 ];
 
 function addDaysIso(iso: string, n: number): string {

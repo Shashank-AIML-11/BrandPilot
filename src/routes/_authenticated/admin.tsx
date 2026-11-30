@@ -22,6 +22,7 @@ import { AdminApprovals } from "@/components/admin-approvals";
 import { AdminReferrals } from "@/components/admin-referrals";
 import { AdminAffiliates } from "@/components/admin-affiliates";
 import { AdminAutomation } from "@/components/admin-automation";
+import { AdminQuality } from "@/components/admin-quality";
 import { AdminBrain } from "@/components/admin-brain";
 import { AdminReadiness } from "@/components/admin-readiness";
 import {
@@ -460,6 +461,7 @@ function AdminPage() {
         )}
 
         <TabsContent value="brain" className="pt-4">
+          <AdminQuality />
           <AdminBrain />
         </TabsContent>
 

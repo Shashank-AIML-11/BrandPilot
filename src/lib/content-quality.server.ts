@@ -173,6 +173,49 @@ function brandLine(brandText: string, label: RegExp): string {
 }
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9%₹]+/g, " ").replace(/\s+/g, " ").trim();
 
+
+// ---- Words and names the brand does not allow (hard check, plain code) -------------------------------
+const NEGATION_CUE = /\b(never|don'?t|do not|dont|avoid|banned?|forbidden|must not|mustn'?t|not (?:use|say|mention|write)|no use of|stop using)\b/i;
+const POSITIVE_CUE = /\b(always|must (?:appear|include|say|use|mention)|should (?:appear|include))\b/i;
+const LIST_CUE = /(?:banned|forbidden|avoid(?:ed)?|never use|do not use|don'?t use)(?: the)?(?: words?| terms?| phrases?| names?)?\s*[:\-]\s*([^\n.]+)/gi;
+
+function cleanTerm(raw: string): string {
+  return raw.replace(/\(.*?\)/g, "").replace(/^[\s"'“”‘’.,;:\-]+|[\s"'“”‘’.,;:\-]+$/g, "").trim();
+}
+
+/**
+ * Words the brand has said must not appear: quoted words in a "never / don't / avoid" sentence of the
+ * voice do's and don'ts or compliance notes, a "banned words: a, b" list, and competitor names.
+ */
+export function bannedTerms(brandText: string): string[] {
+  const terms = new Set<string>();
+  const add = (raw: string) => {
+    const t = cleanTerm(raw);
+    if (t.length >= 3 && t.length <= 40 && t.split(/\s+/).length <= 4) terms.add(t.toLowerCase());
+  };
+  const rules = [
+    brandLine(brandText, /Voice do's and don'ts[^\n:]*:\s*([^\n]+)/i),
+    brandLine(brandText, /Compliance notes[^\n:]*:\s*([^\n]+)/i),
+  ].join("\n");
+  for (const sentence of rules.split(/(?<=[.!?])\s+|\n|;/)) {
+    if (!NEGATION_CUE.test(sentence) || POSITIVE_CUE.test(sentence)) continue;
+    for (const m of sentence.matchAll(/["“”]([^"“”\n]{2,40})["“”]/g)) add(m[1] ?? "");
+  }
+  for (const m of rules.matchAll(LIST_CUE)) for (const part of (m[1] ?? "").split(/,|\bor\b|\band\b|\//)) add(part);
+  for (const part of brandLine(brandText, /Competitors[^\n:]*:\s*([^\n]+)/i).split(/[,;]/)) add(part);
+  // the brand's own name is never banned
+  const own = brandLine(brandText, /Business name:\s*([^\n]+)/i).toLowerCase();
+  if (own) for (const t of [...terms]) if (own.includes(t) || t.includes(own)) terms.delete(t);
+  return [...terms];
+}
+
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Which of the banned terms a text uses (whole words, any case). */
+export function bannedHits(t: string, terms: string[]): string[] {
+  return terms.filter((term) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(term)}(?![A-Za-z0-9])`, "i").test(t));
+}
+
 /** What a piece says that the brand information does not back up. Empty when the piece is clean. */
 export function unsupportedClaims(r: Row, brandText: string): string[] {
   const t = `${text(r["title"])} ${text(r["caption"])} ${text(r["video_script"])} ${text(r["body"]).slice(0, 1500)} ${text(r["image_prompt"]).replace(/\|\|?/g, " ")}`;
@@ -203,6 +246,8 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
   if (kws.length && !kws.some((k) => flat.includes(squash(k)))) {
     out.push(`none of the focus keywords is used; include one exactly: ${kws.slice(0, 3).join(" / ")}`);
   }
+  const banned = bannedHits(t, bannedTerms(brandText));
+  if (banned.length) out.push(`a word or name the brand does not allow (${banned.join(", ")})`);
   const ph = t.match(PLACEHOLDER_RE)?.[0];
   if (ph) out.push(`a leftover placeholder (${ph})`);
   const risk = t.match(RISK_RE)?.[1];
@@ -441,6 +486,9 @@ export async function polishRows(
     let rewritten = 0;
     let scored = 0;
     let total = 0;
+    // Pieces the editor rewrote on style alone (not because a rule flagged them): the original text and
+    // score are kept so the rewrite can be re-scored and dropped if it came out worse.
+    const originals = new Map<number, { title: unknown; caption: unknown; script: unknown; score: number }>();
     for (const it of result.items ?? []) {
       const r = rows[it.id];
       if (!r) continue;
@@ -466,6 +514,7 @@ export async function polishRows(
           clichesIn(candidate).length === 0 &&
           (!next.caption || next.caption.length >= 20);
         if (usable) {
+          if (!flagged) originals.set(it.id, { title: r["title"], caption: r["caption"], script: r["video_script"], score: it.score });
           if (next.title) r["title"] = next.title;
           if (next.caption) r["caption"] = next.caption;
           if (next.script && text(r["video_script"])) r["video_script"] = next.script;
@@ -476,12 +525,14 @@ export async function polishRows(
       const meta = (r["style_meta"] && typeof r["style_meta"] === "object" ? r["style_meta"] : { v: 1, pillar: "", hook: "" }) as Record<string, unknown>;
       r["style_meta"] = { ...meta, q: { score: it.score, fixed, note: it.issues.slice(0, 140) } };
     }
+    // Second look: score the rewritten pieces again and keep the better version of each.
+    const reverted = await rescoreRewrites(rows, originals, opts.brandText);
     // Last line of defence: anything still claiming something the brand never said is fixed or cut.
     const fixedClaims = await removeUnsupportedClaims(rows, opts.brandText);
     await improvePosterHeadlines(rows, opts.brandText);
     finalizeRows(rows, opts.brandText);
     const avg = scored ? (total / scored).toFixed(1) : "n/a";
-    return { rows, note: `edited ${scored} piece(s), rewrote ${rewritten}, average score ${avg}, flagged by plain checks ${findings.length}, claims removed ${fixedClaims}` };
+    return { rows, note: `edited ${scored} piece(s), rewrote ${rewritten}, average score ${avg}, flagged by plain checks ${findings.length}, claims removed ${fixedClaims}, rewrites dropped after re-score ${reverted}` };
   } catch (error) {
     finalizeRows(rows, opts.brandText);
     console.warn(`[content-quality] editor pass skipped: ${error instanceof Error ? error.message : String(error)}`);
@@ -489,6 +540,80 @@ export async function polishRows(
   }
 }
 
+
+
+const RESCORE_SCHEMA = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { id: { type: "integer" }, score: { type: "integer" } },
+        required: ["id", "score"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["items"],
+  additionalProperties: false,
+};
+
+const RESCORE_SYSTEM = `You are a strict social media editor for small businesses in India. Score each post from 1 to 10 on: sounds like this brand (voice, dos and don'ts, compliance notes), a first line that stops the scroll, specific rather than generic (real products, places, details from the brand info), natural human rhythm (no stiff or salesy phrasing), and fit for the platform. 7 means "I would post this as it is". Return one score per id and nothing else.`;
+
+/**
+ * The editor's rewrites are scored a second time. A rewrite that scores lower than the original it replaced is
+ * dropped, so the editor can only make a piece better, never worse. Fails soft: if the second score cannot be
+ * obtained, the rewrite stays (it already passed every plain check). Returns how many rewrites were dropped.
+ */
+async function rescoreRewrites(
+  rows: Row[],
+  originals: Map<number, { title: unknown; caption: unknown; script: unknown; score: number }>,
+  brandText: string,
+): Promise<number> {
+  if (!originals.size) return 0;
+  try {
+    const list = [...originals.keys()]
+      .map((i) => {
+        const r = rows[i];
+        if (!r) return "";
+        return [`#${i} ${text(r["type"])}`, `TITLE: ${text(r["title"])}`, `CAPTION: ${text(r["caption"]).slice(0, 900)}`, text(r["video_script"]) ? `SCRIPT: ${text(r["video_script"]).slice(0, 900)}` : ""].filter(Boolean).join("\n");
+      })
+      .filter(Boolean)
+      .join("\n\n");
+    const timeout = Number(process.env["CONTENT_QUALITY_TIMEOUT_MS"] ?? 25000) || 25000;
+    const result = await withTimeout(
+      chatJSON<{ items?: Array<{ id: number; score: number }> }>(
+        RESCORE_SYSTEM,
+        `BRAND INFORMATION AND PLAYBOOK:\n${brandText.slice(0, 6500)}\n\nPIECES TO SCORE:\n\n${list}\n\nReturn one score per id.`,
+        RESCORE_SCHEMA as never,
+        { reasoningEffort: "low", maxTokens: 800 },
+      ),
+      timeout,
+    );
+    let dropped = 0;
+    for (const it of result.items ?? []) {
+      const r = rows[it.id];
+      const before = originals.get(it.id);
+      if (!r || !before) continue;
+      const meta = (r["style_meta"] && typeof r["style_meta"] === "object" ? r["style_meta"] : {}) as Record<string, unknown>;
+      const q = (meta["q"] && typeof meta["q"] === "object" ? meta["q"] : {}) as Record<string, unknown>;
+      if (it.score < before.score) {
+        r["title"] = before.title;
+        r["caption"] = before.caption;
+        if (before.script !== undefined && text(before.script)) r["video_script"] = before.script;
+        r["style_meta"] = { ...meta, q: { ...q, score: before.score, fixed: false, dropped: true } };
+        dropped += 1;
+      } else {
+        r["style_meta"] = { ...meta, q: { ...q, score: it.score, first: before.score } };
+      }
+    }
+    return dropped;
+  } catch (error) {
+    console.warn(`[content-quality] re-score skipped: ${error instanceof Error ? error.message : String(error)}`);
+    return 0;
+  }
+}
 
 const HEADLINE_SCHEMA = {
   type: "object",

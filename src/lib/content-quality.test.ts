@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clichesIn, numbersAllowed, plainDashes, ruleFindings, similarity } from "@/lib/content-quality.server";
+import { bannedHits, bannedTerms, clichesIn, numbersAllowed, plainDashes, ruleFindings, similarity } from "@/lib/content-quality.server";
 import { ANGLE_BANK, HOOK_STYLES, planVariety, slotsFromQuotas } from "@/lib/variety.server";
 
 describe("AI-sounding phrases", () => {
@@ -286,5 +286,54 @@ describe("invented offers, hype and time promises", () => {
   it("flags hype words and hours-saved promises", () => {
     expect(unsupportedClaims(r("A little magic for your invoices."), b).join(" ")).toMatch(/promise the brand never made/);
     expect(unsupportedClaims(r("Save hours every week on billing."), b).join(" ")).toMatch(/promise the brand never made/);
+  });
+});
+
+describe("words and names the brand does not allow", () => {
+  const brand = [
+    "Business name: Brewhouse Roasters",
+    "Competitors (for positioning only; NEVER name, mention or criticise them in any content): Blue Tokai, Third Wave (cafe chain)",
+    `Voice do's and don'ts (follow strictly): Never say "cheap" or "discount". Always say "roasted this week". Avoid the word "premium".`,
+    "Compliance notes (these OVERRIDE everything else): Banned words: miracle, guaranteed. No medical claims.",
+  ].join("\n");
+  it("collects quoted never-say words, banned-word lists and competitor names, but not required phrases", () => {
+    const terms = bannedTerms(brand);
+    expect(terms).toEqual(expect.arrayContaining(["cheap", "discount", "premium", "miracle", "guaranteed", "blue tokai", "third wave"]));
+    expect(terms).not.toContain("roasted this week");
+    expect(terms).not.toContain("brewhouse roasters");
+  });
+  it("matches whole words in any case and ignores look-alikes", () => {
+    const terms = bannedTerms(brand);
+    expect(bannedHits("Great coffee at a CHEAP price", terms)).toEqual(["cheap"]);
+    expect(bannedHits("Better than Blue Tokai", terms)).toEqual(["blue tokai"]);
+    expect(bannedHits("An inexpensive cheapskate treat", terms)).toEqual([]);
+    expect(bannedHits("Roasted this week, tasting notes of cocoa", terms)).toEqual([]);
+  });
+  it("returns nothing when the brand states no restrictions", () => {
+    expect(bannedTerms("Business name: Acme\nTone of voice (imitate exactly): friendly")).toEqual([]);
+  });
+  it("is raised as a claim so the editor and the last-resort cut remove it", () => {
+    const rows = [{ title: "Fresh beans", caption: "A cheap way to start your morning. Roasted this week.", scheduled_date: "2026-12-10" }];
+    const found = ruleFindings(rows as never, [], brand);
+    expect(found[0]?.claims.join(" ")).toMatch(/does not allow \(cheap\)/);
+  });
+});
+
+describe("quality summary for the Admin view", () => {
+  it("groups by week, averages scores and counts rewrites, drops and leftover claims", async () => {
+    const { summarizeQuality } = await import("@/lib/quality-stats");
+    const rows = [
+      { created_at: "2026-11-30T10:00:00Z", style_meta: { q: { score: 8, fixed: false } } },
+      { created_at: "2026-12-02T10:00:00Z", style_meta: { q: { score: 6, fixed: true } } },
+      { created_at: "2026-12-03T10:00:00Z", style_meta: { q: { score: 5, fixed: false, dropped: true }, claims_left: "a number" } },
+      { created_at: "2026-11-24T10:00:00Z", style_meta: { q: { score: 9, fixed: false } } },
+      { created_at: "2026-11-25T10:00:00Z", style_meta: null },
+    ];
+    const s = summarizeQuality(rows);
+    expect(s.weeks.map((w) => w.weekStart)).toEqual(["2026-11-30", "2026-11-23"]);
+    const [thisWeek, lastWeek] = s.weeks;
+    expect(thisWeek).toMatchObject({ scored: 3, avgScore: 6.3, rewrittenPct: 33, dropped: 1, claimsLeft: 1, passPct: 33 });
+    expect(lastWeek).toMatchObject({ scored: 1, avgScore: 9, passPct: 100 });
+    expect(s.total.scored).toBe(4);
   });
 });

@@ -591,3 +591,21 @@ export const getBrandReadiness = createServerFn({ method: "POST" })
     }
     return { services, brands: result };
   });
+
+/** Editor scores of recently generated content, by week, for the Admin quality view. */
+export const getQualityStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { summarizeQuality } = await import("@/lib/quality-stats");
+    const since = new Date(Date.now() - 56 * 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await supabaseAdmin
+      .from("content_items")
+      .select("created_at, style_meta")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(5000);
+    if (error) throw new Error(error.message);
+    return summarizeQuality((data ?? []) as unknown as Array<{ created_at: string; style_meta: unknown }>);
+  });

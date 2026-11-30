@@ -393,6 +393,7 @@ export type Database = {
       profiles: {
         Row: {
           autopost_enabled: boolean
+          autopost_slot: string
           avatar_url: string | null
           created_at: string
           email: string
@@ -403,6 +404,7 @@ export type Database = {
         }
         Insert: {
           autopost_enabled?: boolean
+          autopost_slot?: string
           avatar_url?: string | null
           created_at?: string
           email: string
@@ -413,6 +415,7 @@ export type Database = {
         }
         Update: {
           autopost_enabled?: boolean
+          autopost_slot?: string
           avatar_url?: string | null
           created_at?: string
           email?: string

@@ -9,6 +9,10 @@
       "schedule": "30 1 * * *"
     },
     {
+      "path": "/api/public/hooks/process-video-queue?task=publish",
+      "schedule": "*/30 * * * *"
+    },
+    {
       "path": "/api/public/hooks/plan-renewals",
       "schedule": "30 2 * * *"
     },

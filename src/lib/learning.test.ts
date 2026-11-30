@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { carouselsEnabled, clampPostingTime, strategyContext } from "@/lib/content.server";
 import { assessSignal, measuredRows, type Row } from "@/lib/strategy-queue.server";
-import { istNow, processPublishQueue } from "@/lib/channels/publish-queue.server";
+import { isInSlotWindow, istNow, processPublishQueue } from "@/lib/channels/publish-queue.server";
 import { strategyChatOptions } from "@/lib/ai.server";
 
 const row = (over: Partial<Row> = {}): Row => ({
@@ -66,16 +66,27 @@ describe("publish queue", () => {
     q["limit"] = async () => ({ data: [] });
     return { client: { from: () => q }, calls };
   }
-  it("asks only for items that are due when time-aware", async () => {
+  it("only looks at cards dated today or earlier", async () => {
     const { client, calls } = recorder();
     await processPublishQueue(client as never, {});
-    expect(calls.some((c) => c.startsWith("or:") && c.includes("scheduled_time.lte."))).toBe(true);
-    expect(calls).toContain("order:scheduled_time,[object Object]");
-  });
-  it("keeps the old post-everything-today behaviour when ignoreTime is set", async () => {
-    const { client, calls } = recorder();
-    await processPublishQueue(client as never, { ignoreTime: true });
+    expect(calls.some((c) => c.startsWith("lte:scheduled_date,"))).toBe(true);
     expect(calls.some((c) => c.startsWith("or:"))).toBe(false);
+  });
+  it("posts only inside the two-hour window that opens at the account's slot", () => {
+    expect(isInSlotWindow("08:00", "07:59:00")).toBe(false);
+    expect(isInSlotWindow("08:00", "08:00:00")).toBe(true);
+    expect(isInSlotWindow("08:00", "09:30:00")).toBe(true);
+    expect(isInSlotWindow("08:00", "10:00:00")).toBe(false);
+    expect(isInSlotWindow("00:00", "00:30:00")).toBe(true);
+    expect(isInSlotWindow("20:00", "21:59:00")).toBe(true);
+    expect(isInSlotWindow("20:00", "23:00:00")).toBe(false);
+  });
+  it("gives each of the six slots its own window, with no overlap", () => {
+    const slots = ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"];
+    for (let minute = 0; minute < 24 * 60; minute += 30) {
+      const t = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}:00`;
+      expect(slots.filter((s) => isInSlotWindow(s, t)).length).toBeLessThanOrEqual(1);
+    }
   });
 });
 

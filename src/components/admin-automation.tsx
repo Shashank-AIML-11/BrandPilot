@@ -38,7 +38,7 @@ export function AdminAutomation() {
     {
       key: "autopost_enabled",
       title: "Autopost (automatic posting)",
-      text: "The daily 7:00 AM IST job that posts to connected social accounts. OFF = nothing is posted automatically for anyone. Manual Post now still works.",
+      text: "The job (runs every 30 minutes) that posts to connected social accounts at each user's chosen time. OFF = nothing is posted automatically for anyone. Manual Post now still works.",
       on: data.autopost,
     },
   ];

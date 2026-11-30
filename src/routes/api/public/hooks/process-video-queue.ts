@@ -28,15 +28,14 @@ async function runQueuePump(request: Request) {
     return Response.json({ success: true, task, generated, generation });
   }
 
-  // Publishing. Each piece goes out at its own scheduled_time (India time), which is how the
-  // learned posting windows take effect.
-  //   task=publish  time-aware: posts only what is due now. Call it every 30-60 minutes.
-  //   task=post     07:00 IST: same posting, then pulls performance numbers. Until the
-  //                 frequent publish trigger exists (HOURLY_PUBLISH_ENABLED=true), it keeps
-  //                 the old behaviour and posts everything due today at once.
+  // Publishing. Every account has one posting slot (India time, six slots four hours apart).
+  // A card goes out once, inside the window that opens at its owner's slot.
+  //   task=publish  every 30 minutes: posts whatever is due in its owner's slot window.
+  //   task=post     07:00 IST: same posting (a card already posted is never posted twice),
+  //                 then pulls performance numbers.
   if (task === "post" || task === "publish") {
     const { processPublishQueue } = await import("@/lib/channels/publish-queue.server");
-    const timeAware = task === "publish" || process.env["HOURLY_PUBLISH_ENABLED"] === "true";
+    const timeAware = true;
     const skipIds = new Set<string>();
     const total = { publishChecked: 0, publishPosted: 0, publishFailed: 0 };
     while (Date.now() - startedAt < budgetMs) {

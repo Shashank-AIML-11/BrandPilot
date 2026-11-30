@@ -1,6 +1,6 @@
 import { useBrandScope } from "@/lib/brand-scope";
 import { useMe } from "@/components/app-shell";
-import { isAutopostOn } from "@/lib/autopost";
+import { autopostSlotLabel, autopostSlotOf, isAutopostOn } from "@/lib/autopost";
 import { useEffect, useMemo, useState, useRef, } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1078,9 +1078,9 @@ function CalendarPage() {
         </div>
         <p className="-mt-2 text-xs text-muted-foreground">
             {autopostOn
-              ? "Daily content will be posted automatically at 7 AM daily."
+              ? `Daily content will be posted automatically at ${autopostSlotLabel(autopostSlotOf(me))}.`
               : reviewTab === "reviewed"
-                ? "Reviewed cards dated today or earlier are posted automatically at 7 AM. Today's cards can also be posted now; later days' cards wait for their own day."
+                ? `Reviewed cards dated today or earlier are posted automatically at ${autopostSlotLabel(autopostSlotOf(me))}. Today's cards can also be posted now; later days' cards wait for their own day.`
                 : reviewTab === "posted"
                   ? "Tick a posted card and press Post again to publish it once more."
                   : "Review each card and press Finish Review to move it to Reviewed - Ready to Post."}

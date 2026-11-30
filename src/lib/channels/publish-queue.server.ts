@@ -8,8 +8,13 @@ type Admin = SupabaseClient<never, never, never>;
 const BATCH = 5;
 
 /**
- * Posting times are India time: scheduled_time "10:00" means 10:00 IST. Dates and
- * times are compared in IST so an item is never posted hours early or late.
+ * Posting times are India time. Dates and times are compared in IST so an item is never
+ * posted hours early or late.
+ *
+ * Each account has one posting slot (profiles.autopost_slot, e.g. "08:00"). A card goes out
+ * once, in the window that opens at its owner's slot. The publish job runs every 30 minutes,
+ * so the window leaves room for a delayed run or a retry; a card that misses its window
+ * simply waits for the next day's slot instead of posting at an unexpected hour.
  */
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 
@@ -18,10 +23,26 @@ export function istNow(now: Date): { today: string; time: string } {
   return { today: ist.slice(0, 10), time: ist.slice(11, 19) };
 }
 
+const DEFAULT_SLOT = "08:00";
+/** How long after its slot an account's cards can still go out (covers delays and retries). */
+const SLOT_WINDOW_MINUTES = 120;
+
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(":");
+  return Number(h) * 60 + Number(m ?? 0);
+}
+
+/** True when `now` (HH:MM:SS, IST) is inside the window that opens at `slot` (HH:MM). */
+export function isInSlotWindow(slot: string, now: string): boolean {
+  const start = minutesOf(slot);
+  const current = minutesOf(now);
+  return current >= start && current < start + SLOT_WINDOW_MINUTES;
+}
+
 export interface PublishQueueOptions {
   /**
-   * Legacy daily autopost: publish everything due today whatever time each item shows.
-   * Leave false (the default) to post each item at its own scheduled_time.
+   * Publish everything due whatever the account's slot is. Only for manual or test runs;
+   * leave false (the default) so each account posts at its own slot.
    */
   ignoreTime?: boolean;
   batch?: number;
@@ -40,7 +61,7 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     return { publishChecked: 0, publishPosted: 0, publishFailed: 0, skipped: "autopost is switched off in the Admin Portal" };
   }
 
-  let query = admin
+  const query = admin
     .from("content_items")
     .select(
       "id, user_id, type, platforms, scheduled_date, scheduled_time, reviewed_at, image_url, video_url, carousel_slides, carousel_image_urls",
@@ -50,17 +71,12 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     .eq("autopost", true)
     .lte("scheduled_date", today)
     .lt("publish_attempts", 3);
-  // Only fetch what is already due, so posts that are due later today can never
-  // crowd out the ones that are due now.
-  if (!opts.ignoreTime) {
-    query = query.or(
-      `scheduled_date.lt.${today},and(scheduled_date.eq.${today},scheduled_time.lte.${time})`,
-    );
-  }
+  // Whether a card is due depends on its owner's slot, which is checked below. A wider
+  // fetch keeps cards that are not due yet from crowding out the ones that are.
   const { data } = await query
     .order("scheduled_date", { ascending: true })
     .order("scheduled_time", { ascending: true })
-    .limit(batchSize * 4);
+    .limit(opts.ignoreTime ? batchSize * 4 : 400);
 
   const rows = (data ?? []) as unknown as Array<{
     id: string;
@@ -93,27 +109,30 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
   // Either way only cards dated today or earlier are picked up, never tomorrow's.
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const autopostUsers = new Set<string>();
+  const slotByUser = new Map<string, string>();
   const allowedUsers = new Set<string>(userIds);
   if (userIds.length > 0) {
-    const { data: enabled } = await (
+    const { data: profiles } = await (
       admin as unknown as {
         from: (t: string) => {
           select: (c: string) => {
             in: (
               c: string,
               v: string[],
-            ) => {
-              eq: (c: string, v: boolean) => Promise<{ data: Array<{ id: string }> | null }>;
-            };
+            ) => Promise<{
+              data: Array<{ id: string; autopost_enabled: boolean | null; autopost_slot: string | null }> | null;
+            }>;
           };
         };
       }
     )
       .from("profiles")
-      .select("id")
-      .in("id", userIds)
-      .eq("autopost_enabled", true);
-    for (const row of enabled ?? []) autopostUsers.add(row.id);
+      .select("id, autopost_enabled, autopost_slot")
+      .in("id", userIds);
+    for (const row of profiles ?? []) {
+      if (row.autopost_enabled === true) autopostUsers.add(row.id);
+      slotByUser.set(row.id, row.autopost_slot || DEFAULT_SLOT);
+    }
 
     // Plans are prepaid 30-day periods. Once a plan has lapsed, its scheduled
     // posts are left untouched (not marked as failed) and go out only after
@@ -127,10 +146,8 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     .filter((row) => allowedUsers.has(row.user_id))
     .filter((row) => autopostUsers.has(row.user_id) || Boolean(row.reviewed_at))
     .filter((row) => !opts.skipIds?.has(row.id))
-    .filter(
-      (row) =>
-        opts.ignoreTime || row.scheduled_date < today || (row.scheduled_time ?? "00:00:00") <= time,
-    )
+    // Post only inside the window that opens at the owner's slot.
+    .filter((row) => opts.ignoreTime || isInSlotWindow(slotByUser.get(row.user_id) ?? DEFAULT_SLOT, time))
     .filter((row) => (row.platforms ?? []).length > 0)
     // Only publish once the media the channel needs actually exists.
     .filter(mediaReady)

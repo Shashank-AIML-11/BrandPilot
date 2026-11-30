@@ -20,7 +20,14 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { planById } from "@/lib/plans";
-import { AUTOPOST_CONSENT_TEXT, isAutoGenerateOn, isAutopostOn } from "@/lib/autopost";
+import {
+  AUTOPOST_CONSENT_TEXT,
+  AUTOPOST_SLOTS,
+  autopostSlotLabel,
+  autopostSlotOf,
+  isAutoGenerateOn,
+  isAutopostOn,
+} from "@/lib/autopost";
 import { getAutomationStatus } from "@/lib/automation-status.functions";
 import { recordAutopostConsent } from "@/lib/autopost-consent.functions";
 import { AgencySidebar } from "@/components/agency-sidebar";
@@ -35,6 +42,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -152,18 +160,57 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
   const autopostOn = isAutopostOn(me) && automation?.autopost !== false;
   const [autopostPending, setAutopostPending] = useState(false);
+  // Posting time (India time). Until the user picks one it follows what is saved on the account.
+  const [slotChoice, setSlotChoice] = useState<string | null>(null);
+  const autopostSlot = slotChoice ?? autopostSlotOf(me);
+  const setSlot = useMutation({
+    mutationFn: async (slot: string) => {
+      if (!me?.user) throw new Error("Not signed in");
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ autopost_slot: slot } as never)
+        .eq("id", me.user.id)
+        .select("id");
+      if (error) {
+        throw new Error(
+          /autopost_slot/i.test(error.message)
+            ? "The posting-time column is missing in the database. Run the autopost slot SQL migration first."
+            : error.message,
+        );
+      }
+      if (!data || data.length === 0) throw new Error("Could not save the posting time.");
+      return slot;
+    },
+    onSuccess: (slot) => {
+      queryClient.setQueryData(["me"], (o: { profile?: object } | undefined) =>
+        o ? { ...o, profile: { ...(o.profile ?? {}), autopost_slot: slot } } : o,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      setSlotChoice(null);
+      toast.success(`Posting time set to ${autopostSlotLabel(slot)}`);
+    },
+    onError: (e) => {
+      setSlotChoice(null);
+      toast.error(e instanceof Error ? e.message : "Could not save the posting time.");
+    },
+  });
+  /** While the Autopost notice is open the choice is kept until Accept; otherwise it saves at once. */
+  const chooseSlot = (slot: string) => {
+    if (autopostPending && !autopostOn) setSlotChoice(slot);
+    else setSlot.mutate(slot);
+  };
   const setAutopost = useMutation({
     mutationFn: async (next: boolean) => {
       if (!me?.user) throw new Error("Not signed in");
       // .select() returns the changed rows, so a silent "0 rows updated" is caught below.
       const { data, error } = await supabase
         .from("profiles")
-        .update({ autopost_enabled: next } as never)
+        .update({ autopost_enabled: next, ...(next ? { autopost_slot: autopostSlot } : {}) } as never)
         .eq("id", me.user.id)
         .select("id");
       if (error) {
         throw new Error(
-          /autopost_enabled/i.test(error.message)
+          /autopost_enabled|autopost_slot/i.test(error.message)
             ? "The Autopost column is missing in the database. Run the autopost SQL migration first."
             : error.message,
         );
@@ -172,7 +219,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         // No profile row to update yet: create it.
         const { error: insertError } = await supabase
           .from("profiles")
-          .upsert({ id: me.user.id, email: me.user.email ?? "", autopost_enabled: next } as never);
+          .upsert({
+            id: me.user.id,
+            email: me.user.email ?? "",
+            autopost_enabled: next,
+            ...(next ? { autopost_slot: autopostSlot } : {}),
+          } as never);
         if (insertError) throw new Error(insertError.message);
       }
       // Audit trail: the server stores who, when, IP address and plan. A failure here never
@@ -190,13 +242,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       const previous = queryClient.getQueryData(["me"]);
       queryClient.setQueryData(["me"], (old: unknown) => {
         const o = old as { profile?: Record<string, unknown> | null } | null | undefined;
-        return o ? { ...o, profile: { ...(o.profile ?? {}), autopost_enabled: next } } : o;
+        return o
+          ? {
+              ...o,
+              profile: {
+                ...(o.profile ?? {}),
+                autopost_enabled: next,
+                ...(next ? { autopost_slot: autopostSlot } : {}),
+              },
+            }
+          : o;
       });
       return { previous };
     },
     onSuccess: (next) => {
       // Turning ON is confirmed by the Accept button, so it needs no extra pop-up.
       if (!next) toast.success("Autopost is OFF. Nothing posts by itself; use Post now on a card.");
+      else setSlotChoice(null);
       void queryClient.invalidateQueries({ queryKey: ["me"] });
     },
     onError: (e: unknown, _next, ctx) => {
@@ -287,7 +349,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-sidebar-border px-3 py-1 text-sm"
         title={
           autopostOn
-            ? "Autopost is ON: content posts automatically at 7 AM daily, with no manual review"
+            ? `Autopost is ON: content posts automatically at ${autopostSlotLabel(autopostSlot)}, with no manual review`
             : autopostPending
               ? "Press Accept on the notice to turn Autopost on"
               : "Autopost is OFF: review content, then use Post now"
@@ -311,6 +373,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </span>
       </label>
+
+      <div
+        className="flex items-center justify-between gap-2 rounded-lg border border-sidebar-border px-3 py-1 text-sm"
+        title="Your content is posted once a day, at this time (India time)"
+      >
+        <span className="font-medium">Post at</span>
+        <Select value={autopostSlot} onValueChange={chooseSlot} disabled={!me || setSlot.isPending}>
+          <SelectTrigger className="h-7 w-[7.5rem] text-xs" aria-label="Posting time">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {AUTOPOST_SLOTS.map((slot) => (
+              <SelectItem key={slot.value} value={slot.value}>
+                {slot.label} IST
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -379,6 +460,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-start gap-3">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
             <p className="text-sm leading-snug">{AUTOPOST_CONSENT_TEXT}</p>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+            <span>Post once a day at</span>
+            <Select value={autopostSlot} onValueChange={chooseSlot}>
+              <SelectTrigger className="h-8 w-[8rem] border-emerald-500/40 bg-emerald-900/60 text-xs text-emerald-50" aria-label="Posting time">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AUTOPOST_SLOTS.map((slot) => (
+                  <SelectItem key={slot.value} value={slot.value}>
+                    {slot.label} IST
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="mt-3 flex justify-end">
             <Button size="sm" onClick={acceptAutopost} disabled={setAutopost.isPending}>

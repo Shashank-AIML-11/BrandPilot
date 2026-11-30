@@ -220,7 +220,7 @@ export const publishContentItem = createServerFn({ method: "POST" })
     const item = row as { scheduled_date: string; reviewed_at: string | null; status: string } | null;
     if (!item) throw new Error("Content not found");
     if ((prof as { autopost_enabled?: boolean } | null)?.autopost_enabled === true) {
-      throw new Error("Autopost is ON: content is posted automatically at 7 AM.");
+      throw new Error("Autopost is ON: content is posted automatically at your chosen time.");
     }
     if (item.status === "failed") {
       throw new Error("This card failed to generate, so there is nothing to post. Delete it and generate again.");

@@ -4,6 +4,7 @@ import { autopostSlotLabel, autopostSlotOf, isAutopostOn } from "@/lib/autopost"
 import { useEffect, useMemo, useState, useRef, } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAutomationStatus } from "@/lib/automation-status.functions";
 import {
   addDays,
   addMonths,
@@ -125,7 +126,13 @@ function CalendarPage() {
   // Autopost ON: one tab ("Generated - Ready to Autopost"), no review, no ticking, no Post now.
   // Autopost OFF: review each card, then post from "Reviewed - Ready to Post".
   const { data: me } = useMe();
-  const autopostOn = isAutopostOn(me);
+  // Same rule as the sidebar switch: the Admin Portal Autopost switch overrides the account's own.
+  const { data: automation } = useQuery({
+    queryKey: ["automation-status"],
+    queryFn: () => getAutomationStatus(),
+    staleTime: 60_000,
+  });
+  const autopostOn = isAutopostOn(me) && automation?.autopost !== false;
   const [todayKey, setTodayKey] = useState(() => format(new Date(), "yyyy-MM-dd"));
   useEffect(() => {
     // Re-check every minute so the tick boxes appear at 12 AM without a page reload.

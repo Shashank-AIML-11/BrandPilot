@@ -229,7 +229,15 @@ export const publishContentItem = createServerFn({ method: "POST" })
     const isRoot = Boolean(rootRole) || isRootEmail((prof as { email?: string } | null)?.email);
     const item = row as { scheduled_date: string; reviewed_at: string | null; status: string } | null;
     if (!item) throw new Error("Content not found");
-    if (!isRoot && (prof as { autopost_enabled?: boolean } | null)?.autopost_enabled === true) {
+    // The Admin Portal Autopost switch overrides the account's own, so when admin has it OFF
+    // the account is not on Autopost, whatever its own switch says.
+    const { getAutomationSetting } = await import("@/lib/app-settings.server");
+    const adminAutopost = await getAutomationSetting(supabaseAdmin as never, "autopost_enabled");
+    if (
+      !isRoot &&
+      adminAutopost !== false &&
+      (prof as { autopost_enabled?: boolean } | null)?.autopost_enabled === true
+    ) {
       throw new Error("Autopost is ON: content is posted automatically at your chosen time.");
     }
     if (item.status === "failed") {

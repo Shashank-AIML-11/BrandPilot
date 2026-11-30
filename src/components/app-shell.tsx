@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { planById } from "@/lib/plans";
+import { isRootEmail } from "@/lib/root-email";
 import {
   AUTOPOST_CONSENT_TEXT,
   AUTOPOST_SLOTS,
@@ -87,6 +88,8 @@ export function useMe() {
         profile,
         roles: roleList,
         isAdmin: roleList.includes("admin") || roleList.includes("root"),
+        /** Owner account: can post any card at any time. */
+        isRoot: roleList.includes("root") || isRootEmail(user.email),
         isEditor:
           roleList.includes("editor") || roleList.includes("admin") || roleList.includes("root"),
         activeSubscription: activeSub ?? null,

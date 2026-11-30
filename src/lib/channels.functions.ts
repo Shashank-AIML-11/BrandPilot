@@ -215,11 +215,21 @@ export const publishContentItem = createServerFn({ method: "POST" })
         .eq("id", data.itemId)
         .eq("user_id", context.userId)
         .maybeSingle(),
-      supabaseAdmin.from("profiles").select("autopost_enabled").eq("id", context.userId).maybeSingle(),
+      supabaseAdmin.from("profiles").select("autopost_enabled, email").eq("id", context.userId).maybeSingle(),
     ]);
+    // The root (owner) account may post any card at any time: any date, reviewed or not,
+    // with Autopost on or off.
+    const { isRootEmail } = await import("@/lib/root-email");
+    const { data: rootRole } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "root")
+      .maybeSingle();
+    const isRoot = Boolean(rootRole) || isRootEmail((prof as { email?: string } | null)?.email);
     const item = row as { scheduled_date: string; reviewed_at: string | null; status: string } | null;
     if (!item) throw new Error("Content not found");
-    if ((prof as { autopost_enabled?: boolean } | null)?.autopost_enabled === true) {
+    if (!isRoot && (prof as { autopost_enabled?: boolean } | null)?.autopost_enabled === true) {
       throw new Error("Autopost is ON: content is posted automatically at your chosen time.");
     }
     if (item.status === "failed") {
@@ -228,7 +238,7 @@ export const publishContentItem = createServerFn({ method: "POST" })
     // A card that already went out can be reposted at any time; the review and date rules
     // only gate its first posting.
     const isRepost = item.status === "posted" && data.repost;
-    if (!isRepost) {
+    if (!isRepost && !isRoot) {
       if (!item.reviewed_at) throw new Error("Finish the review before posting this card.");
       if (item.scheduled_date > istNow(new Date()).today) {
         throw new Error("This card is scheduled for a later day. You can post it on its own day.");

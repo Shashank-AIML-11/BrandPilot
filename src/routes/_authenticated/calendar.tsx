@@ -175,8 +175,13 @@ function CalendarPage() {
    * Manual posting: reviewed cards dated today (or earlier, if one was missed), and any card
    * already posted (so it can be posted again). Failed cards are never postable.
    */
+  const isRoot = Boolean(me?.isRoot);
+  // The root (owner) account can select and post any card: any date, reviewed or not,
+  // with Autopost on or off. Failed cards still have nothing to post.
   const canPostNow = (item: ContentItem) =>
-    !autopostOn &&
+    isRoot
+      ? !isFailedItem(item)
+      : !autopostOn &&
     !isFailedItem(item) &&
     (reviewTabOf(item) === "posted" ||
       (reviewTabOf(item) === "reviewed" && item.scheduled_date <= todayKey));
@@ -579,11 +584,11 @@ function CalendarPage() {
     // Postable cards of the tab being shown (Select all only touches this tab).
     const tabPostable = useMemo(
       () => weekItems.filter((i) => tabOf(i) === reviewTab && canPostNow(i)),
-      [weekItems, reviewTab, autopostOn, todayKey],
+      [weekItems, reviewTab, autopostOn, todayKey, isRoot],
     );
     const selectedItems = useMemo(
       () => items.filter((i) => selectedIds.has(i.id) && canPostNow(i)),
-      [items, selectedIds, autopostOn, todayKey],
+      [items, selectedIds, autopostOn, todayKey, isRoot],
     );
 
     async function finishReview(item: ContentItem) {
@@ -1046,7 +1051,7 @@ function CalendarPage() {
               </Button>
             ))}
           </div>
-          {(reviewTab === "reviewed" || reviewTab === "posted") && !autopostOn && (
+          {(((reviewTab === "reviewed" || reviewTab === "posted") && !autopostOn) || isRoot) && (
             <div className="flex items-center gap-2">
             <Button
               size="sm"
@@ -1179,7 +1184,7 @@ function CalendarPage() {
                             )}
                           </div>
 
-                          {(reviewTab === "reviewed" || reviewTab === "posted") && canPostNow(item) && (
+                          {(reviewTab === "reviewed" || reviewTab === "posted" || isRoot) && canPostNow(item) && (
                             <div className="absolute right-1.5 top-1.5 z-10 rounded-md bg-background/80 p-1 shadow-sm backdrop-blur-sm">
                               <Checkbox
                                 className="h-5 w-5"

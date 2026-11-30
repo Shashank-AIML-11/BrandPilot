@@ -231,7 +231,7 @@ export const publishContentItem = createServerFn({ method: "POST" })
     if (!isRepost) {
       if (!item.reviewed_at) throw new Error("Finish the review before posting this card.");
       if (item.scheduled_date > istNow(new Date()).today) {
-        throw new Error("This card is scheduled for a later day. It will be posted automatically on its day.");
+        throw new Error("This card is scheduled for a later day. You can post it on its own day.");
       }
     }
 

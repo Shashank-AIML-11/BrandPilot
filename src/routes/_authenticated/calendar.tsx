@@ -1080,7 +1080,7 @@ function CalendarPage() {
             {autopostOn
               ? `Daily content will be posted automatically at ${autopostSlotLabel(autopostSlotOf(me))}.`
               : reviewTab === "reviewed"
-                ? `Reviewed cards dated today or earlier are posted automatically at ${autopostSlotLabel(autopostSlotOf(me))}. Today's cards can also be posted now; later days' cards wait for their own day.`
+                ? "Select the reviewed cards you want and press Post now. They are posted instantly. Nothing posts by itself while Autopost is OFF. Later days' cards can only be posted on their own day."
                 : reviewTab === "posted"
                   ? "Tick a posted card and press Post again to publish it once more."
                   : "Review each card and press Finish Review to move it to Reviewed - Ready to Post."}

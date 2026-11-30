@@ -103,10 +103,10 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     return true; // blog — no media required
   }
 
-  // Account-wide Autopost switch (header toggle), OFF unless the user turned it ON.
-  //  - Autopost ON : every due card is posted (no review step).
-  //  - Autopost OFF: only cards the user has reviewed ("Reviewed - Ready to Post") are posted.
-  // Either way only cards dated today or earlier are picked up, never tomorrow's.
+  // Account-wide Autopost switch (sidebar toggle), OFF unless the user turned it ON.
+  //  - Autopost ON : every due card is posted at the account's slot (no review step).
+  //  - Autopost OFF: nothing is posted automatically. The user picks cards and presses Post now.
+  // Only cards dated today or earlier are picked up, never tomorrow's.
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const autopostUsers = new Set<string>();
   const slotByUser = new Map<string, string>();
@@ -144,7 +144,7 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
 
   const due = rows
     .filter((row) => allowedUsers.has(row.user_id))
-    .filter((row) => autopostUsers.has(row.user_id) || Boolean(row.reviewed_at))
+    .filter((row) => autopostUsers.has(row.user_id))
     .filter((row) => !opts.skipIds?.has(row.id))
     // Post only inside the window that opens at the owner's slot.
     .filter((row) => opts.ignoreTime || isInSlotWindow(slotByUser.get(row.user_id) ?? DEFAULT_SLOT, time))

@@ -374,6 +374,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </span>
       </label>
 
+      {autopostOn && (
       <div
         className="flex items-center justify-between gap-2 rounded-lg border border-sidebar-border px-3 py-1 text-sm"
         title="Your content is posted once a day, at this time (India time)"
@@ -392,6 +393,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </SelectContent>
         </Select>
       </div>
+      )}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

@@ -37,6 +37,7 @@ import { publishAllContent, publishContentItem } from "@/lib/channels.functions"
 import { useServerFn } from "@tanstack/react-start";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PlatformIcon } from "@/components/platform-icon";
+import { CampaignDialog } from "@/components/campaign-dialog";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -183,6 +184,7 @@ function CalendarPage() {
    * already posted (so it can be posted again). Failed cards are never postable.
    */
   const isRoot = Boolean(me?.isRoot);
+  const [campaignOpen, setCampaignOpen] = useState(false);
   // The root (owner) account can select and post any card: any date, reviewed or not,
   // with Autopost on or off. Failed cards still have nothing to post.
   const canPostNow = (item: ContentItem) =>
@@ -662,7 +664,7 @@ function CalendarPage() {
     async function generateMonth() {
       if (queueing || activeJob || refreshing) return;
 
-      if (weekGenerated) {
+      if (weekGenerated && !isRoot) {
         toast.info(
           targetIsCurrent
             ? "Content for Current week is already Generated."
@@ -945,7 +947,7 @@ function CalendarPage() {
             onClick={generateMonth}
             // Disabled once this week has content (hover shows why); Refresh Calendar re-enables it.
             title={
-              weekGenerated
+              weekGenerated && !isRoot
                 ? targetIsCurrent
                   ? "Content for Current week is already Generated"
                   : "Content for this week is already Generated"
@@ -955,8 +957,7 @@ function CalendarPage() {
               queueing ||
               Boolean(activeJob) ||
               refreshing ||
-              targetIsPast ||
-              weekGenerated
+              (!isRoot && (targetIsPast || weekGenerated))
             }
           >
             {queueing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
@@ -969,6 +970,13 @@ function CalendarPage() {
                   }/${activeJob.days_total}`
                 : "Generate Content"}
           </Button>
+
+          {/* CAMPAIGN MODE (owner account only) */}
+          {isRoot && (
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setCampaignOpen(true)}>
+              Campaign
+            </Button>
+          )}
 
           {/* POST CONTENT */}
           <Button
@@ -1420,6 +1428,7 @@ function CalendarPage() {
 
       </Sheet>
 
+      {isRoot && <CampaignDialog open={campaignOpen} onOpenChange={setCampaignOpen} brandId={scope.brandId} />}
       <ContentDetailDialog
         item={detail}
         {...(view === "week" && !autopostOn ? { onFinishReview: (i: ContentItem) => void finishReview(i), finishing } : {})}

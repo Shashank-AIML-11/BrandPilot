@@ -172,7 +172,13 @@ async function runJob(admin: AdminClient, job: JobRow) {
     // What the brand uploaded (strategy documents, product photos) and the Brand Brain has read.
     const { knowledgeContext } = await import("@/lib/brand-knowledge.server");
     const knowledge = await knowledgeContext(admin, brand.id);
-    const brainContext = playbookContext(playbook) + knowledge + varietyContext(playbook, brainPlan, brainSlots);
+    // Campaign mode (root): fixed topics per card, and exact posting times.
+    const { campaignOf, campaignContext, applyCampaign, CAMPAIGN_KEY } = await import("@/lib/campaign");
+    const campaign = campaignOf(job.content_plan);
+    const campaignAutopost =
+      (job.content_plan as unknown as Record<string, unknown> | null)?.[`${CAMPAIGN_KEY}_autopost`] !== false;
+    const brainContext =
+      playbookContext(playbook) + knowledge + varietyContext(playbook, brainPlan, brainSlots) + campaignContext(campaign, batchDates);
 
     let result: { days?: Array<Record<string, unknown>> } = {};
     for (let attempt = 1; ; attempt += 1) {
@@ -326,6 +332,7 @@ async function runJob(admin: AdminClient, job: JobRow) {
       rows = polished.rows;
       console.log(`[quality] ${polished.note}`);
     }
+    if (Object.keys(campaign).length) rows = applyCampaign(rows as never, campaign, campaignAutopost) as typeof rows;
 
     /*
      * ============================================================

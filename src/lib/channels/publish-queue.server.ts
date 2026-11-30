@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publishItemToChannels } from "./publish.server";
 import { isVideoType, isImageType } from "@/lib/content.server";
+import { isCampaignDue } from "@/lib/campaign";
 
 type Admin = SupabaseClient<never, never, never>;
 
@@ -64,7 +65,7 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
   const query = admin
     .from("content_items")
     .select(
-      "id, user_id, type, platforms, scheduled_date, scheduled_time, reviewed_at, image_url, video_url, carousel_slides, carousel_image_urls",
+      "id, user_id, type, platforms, scheduled_date, scheduled_time, reviewed_at, image_url, video_url, carousel_slides, carousel_image_urls, style_meta",
     )
     .eq("status", "scheduled")
     .eq("enabled", true)
@@ -90,6 +91,7 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     video_url: string | null;
     carousel_slides: unknown[] | null;
     carousel_image_urls: string[] | null;
+    style_meta: Record<string, unknown> | null;
   }>;
 
   function mediaReady(row: (typeof rows)[number]): boolean {
@@ -142,12 +144,20 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     for (const id of [...allowedUsers]) if (!paid.has(id)) allowedUsers.delete(id);
   }
 
+  // Campaign cards (owner only) carry their own date and time and ignore the account slot.
+  const isCampaignRow = (row: (typeof rows)[number]) => row.style_meta?.["campaign"] === true;
+  const now = { today, time };
+
   const due = rows
     .filter((row) => allowedUsers.has(row.user_id))
-    .filter((row) => autopostUsers.has(row.user_id))
+    .filter((row) => isCampaignRow(row) || autopostUsers.has(row.user_id))
     .filter((row) => !opts.skipIds?.has(row.id))
-    // Post only inside the window that opens at the owner's slot.
-    .filter((row) => opts.ignoreTime || isInSlotWindow(slotByUser.get(row.user_id) ?? DEFAULT_SLOT, time))
+    // Post only inside the window that opens at the owner's slot (campaign cards: at their own time).
+    .filter((row) =>
+      isCampaignRow(row)
+        ? opts.ignoreTime || isCampaignDue(row.scheduled_date, row.scheduled_time, now)
+        : opts.ignoreTime || isInSlotWindow(slotByUser.get(row.user_id) ?? DEFAULT_SLOT, time),
+    )
     .filter((row) => (row.platforms ?? []).length > 0)
     // Only publish once the media the channel needs actually exists.
     .filter(mediaReady)

@@ -1179,8 +1179,9 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
       const startMs = Date.parse(`${data.weekStart}T00:00:00Z`);
       if (new Date(startMs).getUTCDay() !== 1) throw new Error("A week must start on a Monday.");
       const endMs = startMs + 6 * dayMs;
-      if (isoOf(endMs) < today) throw new Error("That week is already over.");
-      const first = Math.max(startMs, Date.parse(`${today}T00:00:00Z`));
+      // Root can generate any week, including one that is already over.
+      if (!entitlement.isRoot && isoOf(endMs) < today) throw new Error("That week is already over.");
+      const first = entitlement.isRoot ? startMs : Math.max(startMs, Date.parse(`${today}T00:00:00Z`));
       weekDates = [];
       for (let ms = first; ms <= endMs; ms += dayMs) weekDates.push(isoOf(ms));
       jobMonth = data.weekStart.slice(0, 7);
@@ -1193,8 +1194,9 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
         .eq("calendar_hidden", false)
         .gte("scheduled_date", data.weekStart)
         .lte("scheduled_date", isoOf(endMs));
-      if (existing) throw new Error("Content for this week is already generated.");
-    } else if (data.month !== currentMonth) {
+      // Root may generate a week again; the old unposted cards of that week are replaced below.
+      if (existing && !entitlement.isRoot) throw new Error("Content for this week is already generated.");
+    } else if (!entitlement.isRoot && data.month !== currentMonth) {
       throw new Error("Content can only be generated from today through the end of the current month.");
     }
 
@@ -1690,3 +1692,105 @@ export const clearCurrentMonthContent =
         };
       },
     );
+
+
+const campaignInput = z.object({
+  brandId: z.string().uuid().optional(),
+  /** Post each card automatically at its time. Off: cards are made and reviewed, and posted by hand. */
+  autopost: z.boolean(),
+  entries: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        type: z.string(),
+        time: z.string().regex(/^\d{2}:\d{2}$/),
+        topic: z.string().min(5).max(300),
+      }),
+    )
+    .min(1)
+    .max(40),
+});
+
+/**
+ * Campaign mode (root only). Queues one generation job for a plan of dated cards, each with its own
+ * format, time and topic. Reuses the normal generation job, so the quality checks, images and videos
+ * all work as usual. Returns immediately.
+ */
+export const queueCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => campaignInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { getGenerationEntitlement } = await import("@/lib/generation-entitlements");
+    const entitlement = await getGenerationEntitlement(context.supabase, context.userId);
+    if (!entitlement.isRoot) throw new Error("Campaign mode is only available to the owner account.");
+
+    const { validateCampaign, groupByDate, campaignQuota, CAMPAIGN_KEY } = await import("@/lib/campaign");
+    const checked = validateCampaign(data.entries);
+    if (checked.problems.length) throw new Error(checked.problems[0]);
+
+    const { loadBrand } = await import("@/lib/brand.server");
+    const brand = await loadBrand(context.supabase, context.userId, data.brandId);
+    if (!brand || !brand.business_name) throw new Error("Complete your Brand Profile before generating content.");
+
+    const { count: active } = await context.supabase
+      .from("content_generation_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId)
+      .eq("brand_id", brand.id)
+      .in("status", ["pending", "running"]);
+    if (active) throw new Error("A generation is already running. Wait for it to finish, then queue the campaign.");
+
+    const { CONTENT_TYPES, renderingRowsForDay } = await import("@/lib/content.server");
+    const { applyCampaign } = await import("@/lib/campaign");
+    const grouped = groupByDate(checked.entries);
+    const dates = Object.keys(grouped).sort();
+    const quota = campaignQuota(checked.entries, CONTENT_TYPES);
+    const contentPlan = { ...quota, [CAMPAIGN_KEY]: grouped, [`${CAMPAIGN_KEY}_autopost`]: data.autopost };
+
+    // Replace this brand's unposted cards on those dates (posted cards are never touched).
+    const { error: deleteError } = await context.supabase
+      .from("content_items")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("brand_id", brand.id)
+      .in("scheduled_date", dates)
+      .eq("calendar_hidden", false)
+      .neq("status", "posted");
+    if (deleteError) throw new Error(deleteError.message);
+
+    const { data: job, error: jobError } = await context.supabase
+      .from("content_generation_jobs")
+      .insert({
+        user_id: context.userId,
+        brand_id: brand.id,
+        month: dates[0]!.slice(0, 7),
+        pending_dates: dates,
+        days_total: dates.length,
+        days_done: 0,
+        status: "pending",
+        content_plan: contentPlan,
+        error: null,
+      } as never)
+      .select("id")
+      .single();
+    if (jobError || !job) throw new Error(jobError?.message ?? "Could not create the campaign job.");
+
+    const platforms = (await import("@/lib/content.server")).activePlatforms(brand as never);
+    const rendering = applyCampaign(
+      dates.flatMap((date) =>
+        renderingRowsForDay(
+          { userId: context.userId, brandId: brand.id, date, platforms, autopost: data.autopost },
+          quota[date] as never,
+        ),
+      ),
+      grouped,
+      data.autopost,
+    );
+    const { error: insertError } = await context.supabase.from("content_items").insert(rendering as never);
+    if (insertError) {
+      await context.supabase.from("content_generation_jobs").delete().eq("id", job.id);
+      throw new Error(`Could not create the campaign cards: ${insertError.message}`);
+    }
+
+    return { queued: checked.entries.length, days: dates.length, first: dates[0]!, last: dates[dates.length - 1]! };
+  });

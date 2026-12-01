@@ -226,7 +226,8 @@ export async function stockVideo(
         aspect: "any",
         storage_path: path,
         prompt: ctx.idea.slice(0, 500),
-        tags: extractTags(`${ctx.idea} ${best.tags}`),
+        // the clip's OWN tags only: mixing in the scene idea made every clip look like a match for that idea later
+        tags: extractTags(best.tags).length ? extractTags(best.tags) : extractTags(ctx.idea),
         source: best.id.startsWith("pexels-") ? "pexels" : "pixabay",
         source_url: best.page,
         author: best.author,

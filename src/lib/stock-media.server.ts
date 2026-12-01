@@ -30,6 +30,10 @@ const photosEnabled = () => stockEnabled() && (process.env["STOCK_PHOTOS"] ?? "o
 const STOP = new Set("the and for with that this from your you are our into over under about a an of in on at to is it as by or be shot scene video clip footage showing shows show real natural people person someone ways way new old vs versus better best why need needs today journey start step steps make made get".split(" "));
 /** Words that match almost any stock clip ("man working", "hands") and prove nothing about the brand. A clip must match a real subject word. */
 const GENERIC = new Set("man men woman women people person hands hand working work worker workers business team lifestyle happy young smiling indoor outdoor day time life modern professional close closeup view background".split(" "));
+/** Words every craft or lifestyle clip carries; they do not show the clip is about THIS brand's product ("handmade" matches cotton as well as brass). */
+const WEAK = new Set("handmade handcrafted hand crafted craft crafts crafting traditional tradition artisan artisans culture cultural indian india heritage quality beautiful authentic festive festival gift gifts decor decoration home family style design product products store shop".split(" "));
+/** The words that name the actual subject (brass, diya, metalwork, coffee...). A clip must match one of these. */
+export const anchorWords = (q: string) => q.split(" ").filter((w) => w && !GENERIC.has(w) && !WEAK.has(w));
 export const subjectWords = (q: string) => q.split(" ").filter((w) => w && !GENERIC.has(w));
 const BAD_TAGS = ["logo", "brand", "trademark", "advertising", "nsfw"];
 
@@ -147,7 +151,10 @@ export async function stockVideo(
     if (!subjectWords(queryWords.join(" ")).length) return null;
     const tags = extractTags(ctx.idea).filter((t) => !GENERIC.has(t));
     const stored = tags.length ? await findMatch(admin, { userId: ctx.userId, brandId: ctx.brandId, kind: "broll", aspect: "any", text: ctx.idea }, tags) : null;
-    if (stored && !ctx.exclude?.has(stored.storage_path)) {
+    const anchors = anchorWords(queryWords.join(" "));
+    // a saved clip is reused only when it carries a word that names this subject, never on shared generic words alone
+    const storedOk = Boolean(stored) && anchors.some((w) => ((stored as { tags?: string[] }).tags ?? []).some((t) => t === w || t.includes(w) || w.includes(t)));
+    if (stored && storedOk && !ctx.exclude?.has(stored.storage_path)) {
       const url = await sign(stored.storage_path);
       if (url) {
         await a.from("brand_media").update({ used_count: (stored.used_count ?? 1) + 1, last_used_at: new Date().toISOString() }).eq("id", stored.id);
@@ -178,7 +185,7 @@ export async function stockVideo(
         );
         const file = tryFiles[0] ?? null;
         const ov = overlap(h, query);
-        if (!file?.url || ov < need) continue;
+        if (!file?.url || ov < need || !anchorWords(query).some((w) => tg.join(" ").includes(w))) continue;
         out.push({ id, url: file.url, score: ov * 2 + ((file.height ?? 0) > (file.width ?? 0) ? 3 : 0) + ((file.height ?? 0) >= 1080 ? 2 : 0), page: String(h["pageURL"] ?? ""), author: String(h["user"] ?? ""), duration: dur, tags: tg.join(" ") });
       }
       const words = query.split(" ").filter(Boolean);
@@ -190,7 +197,7 @@ export async function stockVideo(
         const ov = subjectWords(words.join(" ")).filter((w) => slug.some((sw) => sw.includes(w) || w.includes(sw))).length;
         const files = (v.video_files ?? []).filter((f) => f.file_type === "video/mp4" && f.link && (f.height ?? 0) > (f.width ?? 0) && (f.width ?? 0) <= 1080);
         const file = files.sort((x, y) => (y.height ?? 0) - (x.height ?? 0))[0];
-        if (!file?.link || ov < 1) return;
+        if (!file?.link || ov < 1 || !anchorWords(query).some((w) => slug.some((sw) => sw.includes(w) || w.includes(sw)))) return;
         // Pexels ranks by relevance already; an earlier hit gets a small bonus
         out.push({ id, url: file.link, score: ov * 2 + 3 + Math.max(0, 3 - rank * 0.3), page: v.url ?? "", author: v.user?.name ?? "", duration: dur, tags: slug.join(" ") });
       });

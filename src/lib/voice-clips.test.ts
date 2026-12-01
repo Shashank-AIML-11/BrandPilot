@@ -16,3 +16,11 @@ describe("subjectWords", () => {
     expect(subjectWords("artisan hands brass")).toEqual(["artisan", "brass"]);
   });
 });
+
+import { anchorWords } from "./stock-media.server";
+describe("anchorWords", () => {
+  it("keeps only words that name the product", () => {
+    expect(anchorWords("handmade craft artisan hands")).toEqual([]);
+    expect(anchorWords("artisan hands brass lamp")).toEqual(["brass", "lamp"]);
+  });
+});

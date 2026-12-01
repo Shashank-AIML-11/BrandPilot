@@ -15,6 +15,7 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
+  X,
   Info,
   Loader2,
 } from "lucide-react";
@@ -113,6 +114,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
+  // Phones: Escape closes the menu, and the page behind it does not scroll while it is open.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const name = me?.profile?.full_name || me?.user.email || "Account";
   const badge = String(name)
@@ -490,16 +498,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {/* Phones: tapping outside the menu closes it. */}
+      {open && <div className="fixed inset-0 z-[35] bg-black/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
+
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <Link to="/calendar" className="flex h-10 flex-none items-center px-4 font-display text-lg font-bold tracking-tight">
-          LOVIZA<span className="text-[1.2em] text-primary">AI</span>
-        </Link>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex h-10 flex-none items-center justify-between pr-2">
+          <Link to="/calendar" className="flex h-10 items-center px-4 font-display text-lg font-bold tracking-tight">
+            LOVIZA<span className="text-[1.2em] text-primary">AI</span>
+          </Link>
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close navigation">
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+        <div
+          onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}
+          className="min-h-0 flex-1 overflow-y-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {agencyPlan ? (
             <AgencySidebar
               brands={agencyBrands}

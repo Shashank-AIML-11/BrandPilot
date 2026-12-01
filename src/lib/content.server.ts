@@ -380,6 +380,8 @@ QUALITY BAR (this is what separates amazing from average):
 - Close every piece with one unmistakable next step tied to the brand's product or service.
 - Titles must promise a specific payoff in under 12 words; no colons stacked with buzzwords.
 
+POSITIONING (hard rule): describe the business only in the words of "What the business does" and "Products & services" in the BRAND PROFILE. Do not rename it into a generic category ("content generator", "content creation tool", "marketing automation", "scheduling tool", "social media manager") unless the profile itself uses that wording. Uploaded screenshots, website text and past posts show features; they never decide what the business is. If the profile says "brand growth on autopilot with zero human intervention", every piece talks about growing the brand without the owner doing the work, not about generating or automating content.
+
 POSTER AND REEL COPY (taken from a study of reels and posts that perform; follow it for every poster text and video script):
 - The first 1.5 seconds or the poster headline carries ONE specific thing: a question the reader feels ("Stuck at 200 views?"), a concrete before/after, or a number that is in the brand profile. Never a brand slogan and never a generic benefit.
 - Banned headline openers: Boost, Transform, Streamline, Elevate, Unlock, Supercharge, Discover, Revolutionize, "Effortlessly", "Seamless". Say what actually changes for the customer, in plain words a friend would use.

@@ -503,10 +503,10 @@ export function renderKnowledge(rows: KnowledgeRow[], opts: { maxChars: number; 
   const sections: string[] = [];
   if (docs.length) sections.push(`Brand documents (strategy and guidelines the brand uploaded; follow them):\n${docs.map((r) => renderDoc(r, opts.detailed)).join("\n")}`);
   if (photos.length) sections.push(`Real product photos on file (the product must look like this, never invent a different one):\n${photos.slice(0, opts.detailed ? 8 : 4).map(renderImage).join("\n")}`);
-  if (assets.length && opts.detailed) sections.push(`Brand visual assets:\n${assets.slice(0, 5).map(renderImage).join("\n")}`);
+  if (assets.length && opts.detailed) sections.push(`Brand visual assets (what the pictures show; they do not decide what the business is):\n${assets.slice(0, 5).map(renderImage).join("\n")}`);
   if (site && opts.detailed) {
     const a = site.analysis as Partial<ProfileFields>;
-    sections.push(`Website says: ${str(a.description, 400)}${a.propositions ? ` Promises: ${str(a.propositions, 300)}` : ""}`);
+    sections.push(`Website text (FEATURES AND WORDING ONLY; it does not decide what the business is, the Brand Profile does): ${str(a.description, 400)}${a.propositions ? ` Promises: ${str(a.propositions, 300)}` : ""}`);
   }
   if (competitors.length && opts.detailed) {
     sections.push(

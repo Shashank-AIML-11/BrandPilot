@@ -24,3 +24,14 @@ describe("anchorWords", () => {
     expect(anchorWords("artisan hands brass lamp")).toEqual(["brass", "lamp"]);
   });
 });
+
+import { positioningDrift } from "./content-quality.server";
+describe("positioningDrift", () => {
+  const profile = "=== BRAND PROFILE (x) ===\nWhat the business does: Brand growth engine on autopilot\n=== END BRAND PROFILE ===";
+  it("flags category labels the profile never uses", () => {
+    expect(positioningDrift("Automate Your Marketing Content: content generation made easy", profile)).toEqual(["content generation"]);
+  });
+  it("allows them when the profile says them", () => {
+    expect(positioningDrift("our content generation tool", `${profile}\nwe sell a content generation tool`.replace("=== END BRAND PROFILE ===", "content generation tool\n=== END BRAND PROFILE ==="))).toEqual([]);
+  });
+});

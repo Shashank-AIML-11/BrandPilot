@@ -119,6 +119,7 @@ Build this brand's playbook as JSON. When the profile includes optional details 
 - what_to_avoid: up to 5 patterns that did worst in the measured results above. Empty list if there are no measured results.
 - competitive_angle: one sentence on how to position this brand differently from the competitors described above, without ever naming them. Empty string if no competitor notes are given.
 - product_notes: up to 6 notes on how the real products look and how to show them, taken from the product photo notes above. Empty list if there are none.
+POSITIONING LOCK: the "What the business does" and "Products & services" lines of the Brand Profile are the ONLY authority on what this business is. Website text, uploaded screenshots, product photos and measured results describe features and past posts; they must never change the category. Never describe the business as a "content generator", "content tool", "content engine", "marketing automation", "scheduler" or "social media manager" unless those exact words appear in the profile lines above. Use the profile's own words for pillars, proof points and product_notes. what_works and what_to_avoid may only describe formats, hooks and times, never a different product category.
 When brand documents are provided, they are the brand's own strategy: the pillars, voice, occasions and priorities must reflect them, and any rule in them must appear in voice_dont or priorities.`;
 }
 

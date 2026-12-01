@@ -277,11 +277,23 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
 }
 
 /** Plain checks over the batch and the recently posted pieces. */
+/** Category labels a brand is flagged for when its own profile never uses them. */
+const DRIFT_TERMS = ["content generation", "content generator", "content creation tool", "content engine", "content tool", "marketing automation", "automated marketing", "automate your content", "automating content", "scheduling tool", "social media manager", "ai writer", "post scheduler"];
+
+/** Drift terms found in the text although the BRAND PROFILE block never says them. */
+export function positioningDrift(text: string, brandText?: string): string[] {
+  if (!brandText) return [];
+  const m = /=== BRAND PROFILE[\s\S]*?=== END BRAND PROFILE ===/.exec(brandText);
+  const profile = (m ? m[0] : brandText).toLowerCase();
+  const low = text.toLowerCase();
+  return DRIFT_TERMS.filter((t) => low.includes(t) && !profile.includes(t));
+}
+
 export function ruleFindings(rows: Row[], recent: string[], brandText?: string): RuleFinding[] {
   const out: RuleFinding[] = [];
   rows.forEach((r, index) => {
     const all = `${text(r["title"])} ${text(r["caption"])} ${text(r["video_script"])} ${text(r["image_prompt"])} ${text(r["body"]).slice(0, 1500)}`;
-    const cliches = [...new Set(clichesIn(all))];
+    const cliches = [...new Set([...clichesIn(all), ...positioningDrift(all, brandText).map((t) => `"${t}" (not how this brand describes itself; use the profile wording)`)])];
     let similarTo = "";
     const mine = fingerprint(r);
     const pool = [...recent, ...rows.slice(0, index).map(fingerprint)];

@@ -23,6 +23,7 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedBrandManagementRouteImport } from './routes/_authenticated/brand-management'
 import { Route as AuthenticatedBrandProfileRouteImport } from './routes/_authenticated/brand-profile'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
+import { Route as AuthenticatedCampaignCalendarRouteImport } from './routes/_authenticated/campaign-calendar'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedContentLibraryRouteImport } from './routes/_authenticated/content-library'
 import { Route as AuthenticatedFaqRouteImport } from './routes/_authenticated/faq'
@@ -115,6 +116,12 @@ const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
   path: '/calendar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCampaignCalendarRoute =
+  AuthenticatedCampaignCalendarRouteImport.update({
+    id: '/campaign-calendar',
+    path: '/campaign-calendar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCheckoutRoute = AuthenticatedCheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
@@ -227,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/brand-management': typeof AuthenticatedBrandManagementRoute
   '/brand-profile': typeof AuthenticatedBrandProfileRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/campaign-calendar': typeof AuthenticatedCampaignCalendarRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/content-library': typeof AuthenticatedContentLibraryRoute
   '/faq': typeof AuthenticatedFaqRoute
@@ -260,6 +268,7 @@ export interface FileRoutesByTo {
   '/brand-management': typeof AuthenticatedBrandManagementRoute
   '/brand-profile': typeof AuthenticatedBrandProfileRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/campaign-calendar': typeof AuthenticatedCampaignCalendarRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/content-library': typeof AuthenticatedContentLibraryRoute
   '/faq': typeof AuthenticatedFaqRoute
@@ -295,6 +304,7 @@ export interface FileRoutesById {
   '/_authenticated/brand-management': typeof AuthenticatedBrandManagementRoute
   '/_authenticated/brand-profile': typeof AuthenticatedBrandProfileRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
+  '/_authenticated/campaign-calendar': typeof AuthenticatedCampaignCalendarRoute
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/content-library': typeof AuthenticatedContentLibraryRoute
   '/_authenticated/faq': typeof AuthenticatedFaqRoute
@@ -330,6 +340,7 @@ export interface FileRouteTypes {
     | '/brand-management'
     | '/brand-profile'
     | '/calendar'
+    | '/campaign-calendar'
     | '/checkout'
     | '/content-library'
     | '/faq'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/brand-management'
     | '/brand-profile'
     | '/calendar'
+    | '/campaign-calendar'
     | '/checkout'
     | '/content-library'
     | '/faq'
@@ -397,6 +409,7 @@ export interface FileRouteTypes {
     | '/_authenticated/brand-management'
     | '/_authenticated/brand-profile'
     | '/_authenticated/calendar'
+    | '/_authenticated/campaign-calendar'
     | '/_authenticated/checkout'
     | '/_authenticated/content-library'
     | '/_authenticated/faq'
@@ -537,6 +550,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCalendarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/campaign-calendar': {
+      id: '/_authenticated/campaign-calendar'
+      path: '/campaign-calendar'
+      fullPath: '/campaign-calendar'
+      preLoaderRoute: typeof AuthenticatedCampaignCalendarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/checkout': {
       id: '/_authenticated/checkout'
       path: '/checkout'
@@ -673,6 +693,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBrandManagementRoute: typeof AuthenticatedBrandManagementRoute
   AuthenticatedBrandProfileRoute: typeof AuthenticatedBrandProfileRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
+  AuthenticatedCampaignCalendarRoute: typeof AuthenticatedCampaignCalendarRoute
   AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
   AuthenticatedContentLibraryRoute: typeof AuthenticatedContentLibraryRoute
   AuthenticatedFaqRoute: typeof AuthenticatedFaqRoute
@@ -690,6 +711,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBrandManagementRoute: AuthenticatedBrandManagementRoute,
   AuthenticatedBrandProfileRoute: AuthenticatedBrandProfileRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
+  AuthenticatedCampaignCalendarRoute: AuthenticatedCampaignCalendarRoute,
   AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
   AuthenticatedContentLibraryRoute: AuthenticatedContentLibraryRoute,
   AuthenticatedFaqRoute: AuthenticatedFaqRoute,

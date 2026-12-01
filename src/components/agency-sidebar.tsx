@@ -49,6 +49,8 @@ interface Props {
   activeBrandId: string | null;
   plan: Plan;
   showAdmin: boolean;
+  /** Owner account only: link to "My Campaign Calendar". */
+  showCampaign?: boolean;
   onSelectBrand: (id: string) => void;
   /** Shown under the plan box (Autopost switch and account menu). */
   footer?: ReactNode;
@@ -68,7 +70,7 @@ function BrandBadge({ name, index, active }: { name: string; index: number; acti
 }
 
 /** Sidebar for Scale-plan (agency) users: brand dropdown + per-brand workspace. */
-export function AgencySidebar({ brands, activeBrandId, plan, showAdmin, onSelectBrand, footer }: Props) {
+export function AgencySidebar({ brands, activeBrandId, plan, showAdmin, showCampaign = false, onSelectBrand, footer }: Props) {
   const used = brands.length;
   const limit = plan.brandProfileLimit;
   const atLimit = used >= limit;
@@ -183,6 +185,16 @@ export function AgencySidebar({ brands, activeBrandId, plan, showAdmin, onSelect
             >
               <ShieldCheck className="h-4 w-4" />
               Admin Portal
+            </Link>
+          )}
+          {showCampaign && (
+            <Link
+              to="/campaign-calendar"
+              className={rowBase}
+              activeProps={{ className: cn(rowBase, rowActive) }}
+            >
+              <CalendarDays className="h-4 w-4" />
+              My Campaign Calendar
             </Link>
           )}
         </nav>

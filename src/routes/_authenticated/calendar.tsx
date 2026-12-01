@@ -39,6 +39,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PlatformIcon } from "@/components/platform-icon";
 import { usePostConfirm } from "@/components/post-confirm";
 import { CampaignDialog } from "@/components/campaign-dialog";
+import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +81,10 @@ export const Route = createFileRoute("/_authenticated/calendar")({
   component: CalendarPage,
 });
 
+function CalendarPage() {
+  return <CalendarView />;
+}
+
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
@@ -115,7 +120,12 @@ const CHANNELS_BY_TYPE: Record<string, string[]> = {
   carousel: ["LinkedIn", "Instagram"],
 };
 
-function CalendarPage() {
+/**
+ * The calendar. `campaign` switches it to "My Campaign Calendar": the same weekly and monthly views and the same
+ * Generated / Reviewed / Posted tabs, but showing ONLY campaign cards. The routine calendar never shows campaign
+ * cards, and the campaign calendar never shows routine ones.
+ */
+export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -134,7 +144,8 @@ function CalendarPage() {
     queryFn: () => getAutomationStatus(),
     staleTime: 60_000,
   });
-  const autopostOn = isAutopostOn(me) && automation?.autopost !== false;
+  // The campaign calendar always shows the three tabs (Generated, Reviewed - Ready to Post, Posted); each campaign card autoposts at its own time.
+  const autopostOn = !campaign && isAutopostOn(me) && automation?.autopost !== false;
   const [todayKey, setTodayKey] = useState(() => format(new Date(), "yyyy-MM-dd"));
   useEffect(() => {
     // Re-check every minute so the tick boxes appear at 12 AM without a page reload.
@@ -186,6 +197,28 @@ function CalendarPage() {
    */
   const isRoot = Boolean(me?.isRoot);
   const [campaignOpen, setCampaignOpen] = useState(false);
+  // Campaign calendar: open on the week of the campaign's first card (once).
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!campaign || jumped.current || scope.loading) return;
+    jumped.current = true;
+    void (async () => {
+      const { data } = await supabase
+        .from("content_items")
+        .select("scheduled_date")
+        .match(scope.brandId ? { brand_id: scope.brandId } : {})
+        .eq("style_meta->>campaign", "true")
+        .eq("calendar_hidden", false)
+        .order("scheduled_date", { ascending: true })
+        .limit(1);
+      const first = (data as unknown as Array<{ scheduled_date: string }> | null)?.[0]?.scheduled_date;
+      if (first) {
+        const d = startOfWeek(parseISO(first), { weekStartsOn: 1 });
+        setWeekStart(d);
+        setCursor(startOfMonth(d));
+      }
+    })();
+  }, [campaign, scope.loading, scope.brandId]);
   // The root (owner) account can select and post any card: any date, reviewed or not,
   // with Autopost on or off. Failed cards still have nothing to post.
   const canPostNow = (item: ContentItem) =>
@@ -243,15 +276,16 @@ function CalendarPage() {
    */
   const { data: items = [], isLoading } = useQuery({
     // In week view the range also covers the selected week (it can span two months).
-    queryKey: ["content", monthKey, scope.brandId, view === "week" ? format(weekStart, "yyyy-MM-dd") : "month"],
+    queryKey: ["content", monthKey, scope.brandId, view === "week" ? format(weekStart, "yyyy-MM-dd") : "month", campaign ? "campaign" : "routine"],
     enabled: !scope.loading,
 
     queryFn: async () => {
-      const { data, error } = await supabase
+      const base = supabase
         .from("content_items")
         .select("*")
         .match(brandFilter)
-        .eq("calendar_hidden", false)
+        .eq("calendar_hidden", false);
+      const { data, error } = await (campaign ? base.eq("style_meta->>campaign", "true") : base.or(NOT_CAMPAIGN))
         .gte(
           "scheduled_date",
           format(view === "week" && weekStart < monthStart ? weekStart : monthStart, "yyyy-MM-dd"),
@@ -297,7 +331,7 @@ function CalendarPage() {
 
   // Has this week already been generated? (any content for the brand in Mon-Sun)
   const { data: weekGenerated = false } = useQuery({
-    queryKey: ["content", monthKey, "weekgen", scope.brandId, format(targetWeekStart, "yyyy-MM-dd")],
+    queryKey: ["content", monthKey, "weekgen", scope.brandId, format(targetWeekStart, "yyyy-MM-dd"), campaign ? "campaign" : "routine"],
     enabled: !scope.loading,
     queryFn: async () => {
       const { count, error } = await supabase
@@ -305,6 +339,7 @@ function CalendarPage() {
         .select("id", { count: "exact", head: true })
         .match(brandFilter)
         .eq("calendar_hidden", false)
+        .or(NOT_CAMPAIGN)
         .gte("scheduled_date", format(targetWeekStart, "yyyy-MM-dd"))
         .lte("scheduled_date", format(targetWeekEnd, "yyyy-MM-dd"));
       if (error) throw error;
@@ -315,7 +350,9 @@ function CalendarPage() {
   /*
    * CURRENT GENERATION JOB
    */
-  const { data: activeJob } = useQuery({
+  // Every open job of the month (routine and campaign). The background pump below works on whichever is open;
+  // each calendar only SHOWS its own kind.
+  const { data: openJobs = [] } = useQuery({
     queryKey: ["generation-job", monthKey, scope.brandId],
     enabled: !scope.loading,
 
@@ -323,21 +360,22 @@ function CalendarPage() {
       const { data, error } = await supabase
         .from("content_generation_jobs")
         .select(
-          "id, status, days_done, days_total, error",
+          "id, status, days_done, days_total, error, content_plan",
         )
         .match(brandFilter)
         .eq("month", monthKey)
-        .in("status", ["pending", "running"])
-        .maybeSingle();
+        .in("status", ["pending", "running"]);
 
       if (error) throw error;
 
-      return data;
+      return (data ?? []) as unknown as Array<{ id: string; status: string; days_done: number; days_total: number; error: string | null; content_plan: unknown }>;
     },
 
     refetchInterval: (query) =>
-      query.state.data ? 10000 : 30000,
+      (query.state.data ?? []).length ? 10000 : 30000,
   });
+  const activeJob = openJobs[0] ?? null;
+  const modeJob = openJobs.find((j) => isCampaignPlan(j.content_plan) === campaign) ?? null;
 
   /*
    * Refresh calendar while generation is running.
@@ -767,13 +805,18 @@ function CalendarPage() {
       }
 
       // Stop any generation job for this week.
-      const { error: jobError } = await supabase
+      const { data: monthJobs, error: jobReadError } = await supabase
         .from("content_generation_jobs")
-        .delete()
+        .select("id, content_plan")
         .eq("user_id", userData.user.id)
         .match(brandFilter)
         .eq("month", format(targetWeekStart, "yyyy-MM"));
-      if (jobError) throw new Error(`Could not clear generation job: ${jobError.message}`);
+      if (jobReadError) throw new Error(`Could not clear generation job: ${jobReadError.message}`);
+      const routineJobIds = ((monthJobs ?? []) as unknown as Array<{ id: string; content_plan: unknown }>).filter((j) => !isCampaignPlan(j.content_plan)).map((j) => j.id);
+      if (routineJobIds.length) {
+        const { error: jobError } = await supabase.from("content_generation_jobs").delete().in("id", routineJobIds);
+        if (jobError) throw new Error(`Could not clear generation job: ${jobError.message}`);
+      }
 
       // Hide (not delete) this week's content from the calendar. It stays in the database and the Library.
       const { error: hideError } = await supabase
@@ -781,6 +824,7 @@ function CalendarPage() {
         .update({ calendar_hidden: true } as never)
         .eq("user_id", userData.user.id)
         .match(brandFilter)
+        .or(NOT_CAMPAIGN)
         .gte("scheduled_date", format(targetWeekStart, "yyyy-MM-dd"))
         .lte("scheduled_date", format(targetWeekEnd, "yyyy-MM-dd"));
       if (hideError) throw new Error(`Could not clear the calendar: ${hideError.message}`);
@@ -822,7 +866,8 @@ function CalendarPage() {
     const { error } = await supabase
       .from("content_items")
       .update({ enabled })
-      .eq("scheduled_date", date);
+      .eq("scheduled_date", date)
+      .or(campaign ? "style_meta->>campaign.eq.true" : NOT_CAMPAIGN);
 
     if (error) {
       toast.error(error.message);
@@ -865,6 +910,15 @@ function CalendarPage() {
       {/* ====================================================== */}
       {/* HEADER */}
       {/* ====================================================== */}
+
+      {campaign && (
+        <div className="rounded-lg border border-border bg-card px-4 py-2.5">
+          <p className="font-display text-base font-semibold">My Campaign Calendar</p>
+          <p className="text-xs text-muted-foreground">
+            Campaign content only. Your routine Content Calendar is separate and is never changed by a campaign.
+          </p>
+        </div>
+      )}
 
       {/* Stays pinned to the very top while the calendar scrolls (below the slim bar on small screens). */}
       <div className="sticky top-12 z-20 -mx-4 -mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-background px-4 pb-1.5 pt-2 sm:-mx-6 sm:px-6 lg:top-0">
@@ -946,7 +1000,8 @@ function CalendarPage() {
             Today
           </Button>
 
-          {/* Generate */}
+          {/* Generate (routine calendar only: a campaign is queued with the Campaign button) */}
+          {!campaign && (
           <Button
             size="sm"
             className="h-8 text-xs"
@@ -970,15 +1025,16 @@ function CalendarPage() {
 
             {queueing
               ? "Queueing…"
-              : activeJob
+              : modeJob
                 ? `Generating ${
-                    activeJob.days_done
-                  }/${activeJob.days_total}`
+                    modeJob.days_done
+                  }/${modeJob.days_total}`
                 : "Generate Content"}
           </Button>
+          )}
 
-          {/* CAMPAIGN MODE (owner account only) */}
-          {isRoot && (
+          {/* CAMPAIGN MODE (owner account only, on the campaign calendar) */}
+          {isRoot && campaign && (
             <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setCampaignOpen(true)}>
               Campaign
             </Button>
@@ -1003,7 +1059,7 @@ function CalendarPage() {
           </Button>
 
           {/* REFRESH CALENDAR — testing tool, not shown in Production */}
-          {!IS_PRODUCTION_APP && view === "week" && (
+          {!campaign && !IS_PRODUCTION_APP && view === "week" && (
           <Button
             size="sm"
             className="h-8 text-xs"
@@ -1030,22 +1086,22 @@ function CalendarPage() {
       {/* GENERATION STATUS */}
       {/* ====================================================== */}
 
-      {activeJob && (
+      {modeJob && (
         <div className="rounded-lg border border-border bg-card px-4 py-3">
 
           <p className="text-sm font-medium">
-            Content generation is running in the background.
+            {campaign ? "Your campaign is being generated in the background." : "Content generation is running in the background."}
           </p>
 
           <p className="mt-1 text-sm text-muted-foreground">
             Progress:{" "}
-            {activeJob.days_done} /{" "}
-            {activeJob.days_total} days
+            {modeJob.days_done} /{" "}
+            {modeJob.days_total} days
           </p>
 
-          {activeJob.error && (
+          {modeJob.error && (
             <p className="mt-1 text-sm text-destructive">
-              Last error: {activeJob.error}
+              Last error: {modeJob.error}
             </p>
           )}
 
@@ -1329,8 +1385,7 @@ function CalendarPage() {
           {dayItems.length === 0 ? (
             <p className="px-4 text-sm text-muted-foreground">
               Nothing scheduled.
-              Use “Generate Content”
-              to fill this month.
+              {campaign ? " Use “Campaign” to queue a campaign." : " Use “Generate Content” to fill this month."}
             </p>
           ) : (
             <div className="space-y-3 px-4 pb-8">
@@ -1435,7 +1490,7 @@ function CalendarPage() {
       </Sheet>
 
       {postDialog}
-      {isRoot && <CampaignDialog open={campaignOpen} onOpenChange={setCampaignOpen} brandId={scope.brandId} />}
+      {isRoot && campaign && <CampaignDialog open={campaignOpen} onOpenChange={setCampaignOpen} brandId={scope.brandId} />}
       <ContentDetailDialog
         item={detail}
         {...(view === "week" && !autopostOn ? { onFinishReview: (i: ContentItem) => void finishReview(i), finishing } : {})}

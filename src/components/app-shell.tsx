@@ -524,6 +524,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               activeBrandId={activeBrand?.id ?? null}
               plan={agencyPlan}
               showAdmin={!!me?.isAdmin}
+              showCampaign={!!me?.isRoot}
               onSelectBrand={selectBrand}
               footer={sidebarFooter}
             />
@@ -555,6 +556,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <ShieldCheck className="h-4 w-4" />
                     Admin Portal
+                  </Link>
+                )}
+                {me?.isRoot && (
+                  <Link
+                    to="/campaign-calendar"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                    activeProps={{
+                      className:
+                        "bg-sidebar-accent text-sidebar-accent-foreground font-medium ring-1 ring-sidebar-border",
+                    }}
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                    My Campaign Calendar
                   </Link>
                 )}
               </nav>

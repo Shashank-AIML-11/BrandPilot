@@ -136,3 +136,12 @@ export function validateCampaign(entries: CampaignEntry[]): { entries: CampaignE
   if (clean.length > 40) problems.push("A campaign can have at most 40 cards.");
   return { entries: clean.slice(0, 40), problems };
 }
+
+/**
+ * PostgREST filter (for .or()) that keeps only routine cards. Campaign cards carry style_meta.campaign = true and
+ * live in the separate "My Campaign Calendar"; the routine calendar and routine generation never see or touch them.
+ */
+export const NOT_CAMPAIGN = "style_meta->>campaign.is.null,style_meta->>campaign.neq.true";
+
+/** True when a generation job's plan is a campaign's. */
+export const isCampaignPlan = (plan: unknown): boolean => Object.keys(campaignOf(plan)).length > 0;

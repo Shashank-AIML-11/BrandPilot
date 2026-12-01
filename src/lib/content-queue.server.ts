@@ -173,7 +173,7 @@ async function runJob(admin: AdminClient, job: JobRow) {
     const { knowledgeContext } = await import("@/lib/brand-knowledge.server");
     const knowledge = await knowledgeContext(admin, brand.id);
     // Campaign mode (root): fixed topics per card, and exact posting times.
-    const { campaignOf, campaignContext, applyCampaign, CAMPAIGN_KEY } = await import("@/lib/campaign");
+    const { campaignOf, campaignContext, applyCampaign, CAMPAIGN_KEY, NOT_CAMPAIGN } = await import("@/lib/campaign");
     const campaign = campaignOf(job.content_plan);
     const campaignAutopost =
       (job.content_plan as unknown as Record<string, unknown> | null)?.[`${CAMPAIGN_KEY}_autopost`] !== false;
@@ -346,14 +346,19 @@ async function runJob(admin: AdminClient, job: JobRow) {
      * queueMonthGeneration() created these rows before AI generation
      * started, so the calendar shows something instantly.
      */
-    const { data: renderingItems, error: renderingReadError } = await admin
+    // A campaign job fills only campaign placeholders; a routine job never touches them.
+    const placeholderQuery = admin
       .from("content_items")
       .select("id, scheduled_date, type, scheduled_time")
       .eq("user_id", job.user_id)
       .eq("brand_id", brand.id)
       .in("scheduled_date", batchDates)
       .eq("calendar_hidden", false)
-      .eq("status", "draft")
+      .eq("status", "draft");
+    const { data: renderingItems, error: renderingReadError } = await (Object.keys(campaign).length
+      ? placeholderQuery.eq("style_meta->>campaign", "true")
+      : placeholderQuery.or(NOT_CAMPAIGN)
+    )
       .order("scheduled_date", { ascending: true })
       .order("scheduled_time", { ascending: true });
 

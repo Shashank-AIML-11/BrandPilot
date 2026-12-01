@@ -11,6 +11,7 @@
  *  - Each generation first reads the last 14 days of measured results (learnForBrand).
  *  - Idempotent: auto_generation_log has a unique (brand_id, run_date).
  */
+import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBrand } from "@/lib/brand.server";
 import { getGenerationEntitlement } from "@/lib/generation-entitlements";
@@ -167,10 +168,16 @@ export async function runAutoGeneration(admin: Admin, now = new Date()) {
             .from("content_items")
             .select("id", { count: "exact", head: true })
             .eq("brand_id", b.id)
+            .or(NOT_CAMPAIGN)
             .in("scheduled_date", activeDates);
           if (count) { result.skipped += 1; continue; }
 
-          await admin.from("content_generation_jobs").delete().eq("brand_id", b.id).eq("month", month);
+          {
+            // A campaign's job is not the routine generation's to remove.
+            const { data: oldJobs } = await admin.from("content_generation_jobs").select("id, content_plan").eq("brand_id", b.id).eq("month", month);
+            const ids = ((oldJobs ?? []) as unknown as Array<{ id: string; content_plan: unknown }>).filter((j) => !isCampaignPlan(j.content_plan)).map((j) => j.id);
+            if (ids.length) await admin.from("content_generation_jobs").delete().in("id", ids);
+          }
           const { data: job, error: jobError } = await admin
             .from("content_generation_jobs")
             .insert({

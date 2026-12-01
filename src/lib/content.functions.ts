@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireApproved as requireSupabaseAuth } from "@/integrations/supabase/approved-middleware";
 import { z } from "zod";
+import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 
 const weekInput = z.object({
   brandId: z.string().uuid().optional(),
@@ -192,6 +193,7 @@ export const generateWeek = createServerFn({
         context.userId,
       )
       .eq("brand_id", brand.id)
+      .or(NOT_CAMPAIGN)
       .in(
         "scheduled_date",
         data.dates,
@@ -1192,6 +1194,7 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
         .eq("user_id", context.userId)
         .eq("brand_id", brand.id)
         .eq("calendar_hidden", false)
+        .or(NOT_CAMPAIGN)
         .gte("scheduled_date", data.weekStart)
         .lte("scheduled_date", isoOf(endMs));
       // Root may generate a week again; the old unposted cards of that week are replaced below.
@@ -1236,6 +1239,7 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("brand_id", brand.id)
       .eq("status", "posted")
+      .or(NOT_CAMPAIGN)
       .in("scheduled_date", futureDates);
 
     const postedDates = new Set((posted ?? []).map((row) => row.scheduled_date as string));
@@ -1277,12 +1281,17 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
     /*
      * Remove previous pending/running job for this user's current month.
      */
-    await context.supabase
-      .from("content_generation_jobs")
-      .delete()
-      .eq("user_id", context.userId)
-      .eq("brand_id", brand.id)
-      .eq("month", jobMonth);
+    {
+      // A campaign's job is not this routine job's to remove.
+      const { data: oldJobs } = await context.supabase
+        .from("content_generation_jobs")
+        .select("id, content_plan")
+        .eq("user_id", context.userId)
+        .eq("brand_id", brand.id)
+        .eq("month", jobMonth);
+      const ids = ((oldJobs ?? []) as unknown as Array<{ id: string; content_plan: unknown }>).filter((j) => !isCampaignPlan(j.content_plan)).map((j) => j.id);
+      if (ids.length) await context.supabase.from("content_generation_jobs").delete().in("id", ids);
+    }
 
     /*
      * CREATE JOB ONLY.
@@ -1308,6 +1317,7 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
       .eq("brand_id", brand.id)
       .in("scheduled_date", scheduledDates)
       .eq("calendar_hidden", false)
+      .or(NOT_CAMPAIGN)
       .neq("status", "posted");
 
     if (deleteContentError) {
@@ -1747,14 +1757,14 @@ export const queueCampaign = createServerFn({ method: "POST" })
     const quota = campaignQuota(checked.entries, CONTENT_TYPES);
     const contentPlan = { ...quota, [CAMPAIGN_KEY]: grouped, [`${CAMPAIGN_KEY}_autopost`]: data.autopost };
 
-    // Replace this brand's unposted cards on those dates (posted cards are never touched).
+    // Replace this brand's unposted CAMPAIGN cards on those dates. Routine calendar cards and posted cards are never touched.
     const { error: deleteError } = await context.supabase
       .from("content_items")
       .delete()
       .eq("user_id", context.userId)
       .eq("brand_id", brand.id)
       .in("scheduled_date", dates)
-      .eq("calendar_hidden", false)
+      .eq("style_meta->>campaign", "true")
       .neq("status", "posted");
     if (deleteError) throw new Error(deleteError.message);
 

@@ -7,7 +7,6 @@ import {
   getAdminStats,
   grantRole,
   revokeRole,
-  deleteUser,
   setSubscriberDisabled,
 } from "@/lib/admin.functions";
 
@@ -98,15 +97,6 @@ function AdminPage() {
       queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not revoke"),
-  });
-
-  const removeUser = useMutation({
-    mutationFn: (userId: string) => deleteUser({ data: { userId } }),
-    onSuccess: () => {
-      toast.success("User removed");
-      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not remove user"),
   });
 
   const toggleDisabled = useMutation({
@@ -412,38 +402,6 @@ function AdminPage() {
               )}
             </ul>
           </div>
-
-          {data.isRoot && (
-            <div className="surface p-5">
-              <h2 className="text-sm font-semibold">User management</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Root only — removing an account deletes its sign-in, brand profile and content.
-              </p>
-              <ul className="mt-4 divide-y divide-border text-sm">
-                {data.users.map((u) => (
-                  <li key={u.id} className="flex items-center justify-between gap-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate">{u.email}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {u.roles.length ? u.roles.join(", ") : "no roles"} · {u.plan}
-                      </p>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      disabled={
-                        removeUser.isPending || u.email.toLowerCase() === data.primaryRootEmail
-                      }
-                      onClick={() => removeUser.mutate(u.id)}
-                      aria-label={`Remove ${u.email}`}
-                    >
-                      <UserX className="h-4 w-4" />
-                    </Button>
-                  </li>
-                ))}
-                {data.users.length === 0 && (
-                  <li className="py-2 text-muted-foreground">No accounts yet.</li>
-                )}
               </ul>
             </div>
           )}

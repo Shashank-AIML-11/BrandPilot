@@ -294,7 +294,7 @@ export function ContentDetailDialog({
                   <Loader2 className="h-7 w-7 animate-spin text-primary" />
                   <p className="text-sm text-foreground">
                     {item.video_status === "failed"
-                      ? "This video could not be rendered."
+                      ? `This video could not be rendered.${item.video_error ? ` Reason: ${item.video_error}` : ""}`
                       : item.video_status === "generating"
                         ? "Rendering in the background. It will be ready here automatically."
                         : item.video_error

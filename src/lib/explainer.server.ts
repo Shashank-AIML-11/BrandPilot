@@ -175,12 +175,17 @@ const clean = (t: unknown): string =>
 
 /** Abbreviations a voice reads wrongly ("Co" as the letters "co") become the full spoken word. On-screen text is not changed. */
 export function speakable(text: string): string {
-  return text
-    .replace(/\bPvt\.?\s*Ltd\.?/gi, "Private Limited")
-    .replace(/\bLtd\.?(?=\s|$|[,.])/gi, "Limited")
-    .replace(/\bCo\.?(?=\s|$|[,.!?])/g, "Company")
-    .replace(/\bInc\.?(?=\s|$|[,.!?])/g, "Incorporated")
-    .replace(/\bMfg\.?/gi, "Manufacturing")
+  // "Co." at the very end of a sentence keeps its full stop; in the middle the abbreviation's dot is dropped.
+  const word = (re: RegExp, full: string) => (t: string) =>
+    t.replace(re, (m: string, offset: number, all: string) => (m.endsWith(".") && /^\s*$/.test(all.slice(offset + m.length)) ? `${full}.` : full));
+  return [
+    word(/\bPvt\.?\s*Ltd\.?/gi, "Private Limited"),
+    word(/\bLtd\b\.?/gi, "Limited"),
+    word(/\bCo\b\.?/g, "Company"),
+    word(/\bInc\b\.?/g, "Incorporated"),
+    word(/\bMfg\b\.?/gi, "Manufacturing"),
+  ]
+    .reduce((t, fn) => fn(t), text)
     .replace(/\s&\s/g, " and ")
     .replace(/\s{2,}/g, " ");
 }

@@ -76,6 +76,14 @@ export function contactLine(brand: { website?: string | null; whatsapp?: string 
   return String(brand.website ?? "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/.*$/, "");
 }
 
+/** True for template wording that must never appear on a poster ("POINT 1", "HEADLINE", "CTA with a bold HEADLINE", "short point"). */
+export function isPlaceholderCopy(text: string): boolean {
+  const t = text.trim().toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  if (/^(?:point|pt|headline|cta|call to action|myth|fact|benefit|feature|tip|step)(?: \d+)?$/.test(t)) return true;
+  return /\b(?:bold headline|short punchy|short point|feature point|\d+ short|max \d+ words|your headline|your cta|call to action here|lorem ipsum)\b/.test(t) || /^cta with\b/.test(t) || /^headline (?:here|text)\b/.test(t);
+}
+
 export function posterCopyFor(
   item: { title?: string | null; summary?: string | null; image_prompt?: string | null },
   brand: { website?: string | null; whatsapp?: string | null },
@@ -84,8 +92,8 @@ export function posterCopyFor(
   const visit = brand.whatsapp?.trim() ? "Message us on WhatsApp" : host ? `Visit ${host}` : "Learn more";
   // The writer sometimes copies the template labels ("POINT 1:", "HEADLINE:", "CTA:") onto the poster. They are
   // instructions, not copy, so they are removed before the words are counted.
-  const clip = (t: string, words: number) =>
-    t
+  const clip = (t: string, words: number) => {
+    const out = t
       .replace(/[#*_"]/g, "")
       .trim()
       .replace(/^(?:point|pt|headline|cta|call to action|myth|fact)\s*\d*\s*[:.\-–)]\s*/i, "")
@@ -93,12 +101,18 @@ export function posterCopyFor(
       .split(/\s+/)
       .slice(0, words)
       .join(" ");
+    // The writer sometimes copies the template itself ("POINT 1", "CTA with a bold HEADLINE"): that is not copy.
+    return isPlaceholderCopy(out) ? "" : out;
+  };
   const rawCopy = String(item.image_prompt ?? "");
   // The writer sometimes separates the parts with a single "|" instead of "||".
   const parts = rawCopy.split(rawCopy.includes("||") ? "||" : /\s\|\s/).map((p) => p.trim()).filter(Boolean);
-  if (parts.length >= 3) {
+  const pointsOf = (list: string[]) => list.map((f) => clip(f, 6)).filter(Boolean);
+  const candidate = parts.length >= 3 ? pointsOf(parts.slice(1, parts.length >= 5 ? -1 : undefined).slice(0, 3)) : [];
+  // Only trust the structured copy when real points survived; otherwise use the post's own title and summary.
+  if (parts.length >= 3 && candidate.length >= 2) {
     const cta = parts.length >= 5 ? parts[parts.length - 1]! : "";
-    const points = parts.slice(1, parts.length >= 5 ? -1 : undefined).slice(0, 3).map((f) => clip(f, 6));
+    const points = candidate;
     // a label such as "Checklist" or "How it works" says nothing: the post's own title is the headline then
     const first = clip(parts[0]!, 8);
     const weak = first.split(/\s+/).filter(Boolean).length < 2 || WEAK_HEADLINE.test(first);

@@ -426,7 +426,7 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
   // over a photo the strip and caption must be white
   const onPhoto = layout.id === "photo_hero" || layout.id === "broll";
   const topPhoto = layout.id === "photo_hero" || layout.id === "split_photo" || layout.id === "broll";
-  const html = `<div class="f" style="background:${bg}"><div class="blob b1"></div><div class="blob b2"></div><div class="prog">${prog}</div><div class="top"${topPhoto ? ' style="color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)"' : ""}>${T.hasLogo ? "" : esc(T.brand)}</div>${layout.html(fields, T)}<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(s.voice, `${fields.title} ${fields.sub}`)}</div></div>`;
+  const html = `<div class="f" style="background:${bg}"><div class="blob b1"></div><div class="blob b2"></div><div class="prog">${prog}</div><div class="top"${topPhoto ? ' style="color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)"' : ""}>${T.hasLogo ? "" : esc(T.brand)}</div>${layout.html(fields, T)}${/[\u0900-\u097F]/.test(s.voice) ? "" : `<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(s.voice, `${fields.title} ${fields.sub}`)}</div>`}</div>`; // no burned-in captions on Hindi voice-overs
   return {
     layout,
     asset: {

@@ -37,6 +37,7 @@ import { publishAllContent, publishContentItem } from "@/lib/channels.functions"
 import { useServerFn } from "@tanstack/react-start";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PlatformIcon } from "@/components/platform-icon";
+import { usePostConfirm } from "@/components/post-confirm";
 import { CampaignDialog } from "@/components/campaign-dialog";
 
 import { Button } from "@/components/ui/button";
@@ -197,6 +198,7 @@ function CalendarPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [finishing, setFinishing] = useState(false);
   const [postProgress, setPostProgress] = useState<{ done: number; total: number } | null>(null);
+  const { ask: askPost, dialog: postDialog } = usePostConfirm();
   const publishItem = useServerFn(publishContentItem);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [detail, setDetail] = useState<ContentItem | null>(null);
@@ -625,7 +627,11 @@ function CalendarPage() {
       if (queue.length === 0) return;
       const reposts = queue.filter((q) => q.status === "posted").length;
       const what = reposts === queue.length ? "again" : "now";
-      if (!window.confirm(`Post ${queue.length} piece${queue.length === 1 ? "" : "s"} ${what}? This publishes immediately to your connected handles${reposts ? ` (${reposts} already posted before, so it will be a repost)` : ""}.`)) return;
+      const yes = await askPost(
+        "Do you really want to post?",
+        `${queue.length} piece${queue.length === 1 ? "" : "s"} will be published ${what} to your connected handles${reposts ? ` (${reposts} already posted before, so it will be a repost)` : ""}.`,
+      );
+      if (!yes) return;
       setPostProgress({ done: 0, total: queue.length });
       const done: string[] = [];
       for (let i = 0; i < queue.length; i += 1) {
@@ -1428,6 +1434,7 @@ function CalendarPage() {
 
       </Sheet>
 
+      {postDialog}
       {isRoot && <CampaignDialog open={campaignOpen} onOpenChange={setCampaignOpen} brandId={scope.brandId} />}
       <ContentDetailDialog
         item={detail}

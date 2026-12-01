@@ -633,7 +633,9 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
           } catch (submitError) {
             // Never auto-retry a paid call: mark failed and stop.
             const msg = submitError instanceof Error ? submitError.message : "Video request failed.";
-            await admin.from("content_items").update({ video_status: "failed", video_error: msg.slice(0, 500) }).eq("id", item.id);
+            // A daily-limit refusal cost nothing and is not a real failure: keep the card queued (it retries after the limit resets).
+            const limitHit = /^Daily /.test(msg);
+            await admin.from("content_items").update({ video_status: limitHit ? "none" : "failed", video_error: msg.slice(0, 500) }).eq("id", item.id);
             failed += 1;
             continue;
           }

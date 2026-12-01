@@ -498,7 +498,7 @@ function ContentLibraryPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Post {plan.ready.length} piece{plan.ready.length === 1 ? "" : "s"} now?
+              Do you really want to post {plan.ready.length} piece{plan.ready.length === 1 ? "" : "s"} now?
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
@@ -517,8 +517,8 @@ function ContentLibraryPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void runPost()}>Post now</AlertDialogAction>
+            <AlertDialogCancel>Discard</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void runPost()}>Yes, post</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

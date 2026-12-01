@@ -8,6 +8,7 @@ import { CheckCircle2, Loader2, Send, Trash2, TriangleAlert } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { cachedMediaUrl, signedMediaUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
+import { usePostConfirm } from "@/components/post-confirm";
 import { Badge } from "@/components/ui/badge";
 import { formatIstDateTime } from "@/lib/plan-access";
 import { Progress } from "@/components/ui/progress";
@@ -178,15 +179,17 @@ export function ContentDetailDialog({
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not post"),
   });
 
-  const postNow = () => {
+  const { ask: askPost, dialog: postDialog } = usePostConfirm();
+  const postNow = async () => {
     if (!item) return;
     const again = item.status === "posted";
-    const ok = window.confirm(
+    const yes = await askPost(
+      again ? "Post this again?" : "Do you really want to post?",
       again
-        ? `Post “${item.title}” again? It will be published again right now.`
-        : `Post “${item.title}” now? It will be published right now.`,
+        ? `“${item.title}” will be published again, right now.`
+        : `“${item.title}” will be published right now to your connected handles.`,
     );
-    if (ok) post.mutate();
+    if (yes) post.mutate();
   };
 
   const remove = useMutation({
@@ -243,7 +246,7 @@ export function ContentDetailDialog({
               <Button
                 size="sm"
                 className="shrink-0"
-                onClick={postNow}
+                onClick={() => void postNow()}
                 disabled={post.isPending || isFailedItem(item)}
                 title={isFailedItem(item) ? "This card failed to generate" : item.status === "posted" ? "Post this card again" : "Post this card now"}
               >
@@ -358,6 +361,7 @@ export function ContentDetailDialog({
 
         </div>
       </DialogContent>
+      {postDialog}
       {zoomUrl && typeof document !== "undefined"
         ? createPortal(
             <div

@@ -138,6 +138,16 @@ export function maxSeconds(): number {
   const n = Number.parseInt(process.env["EXPLAINER_MAX_SECONDS"] ?? "30", 10);
   return Number.isFinite(n) && n >= 10 ? Math.min(n, 60) : 30;
 }
+/** What the best reels share (from a study of reference reels): used by the scene writer. */
+const REEL_PLAYBOOK = `REEL PLAYBOOK (follow it, it is what makes a reel worth watching):
+- Scene 1 is the hook and it is ONE specific thing: a question the viewer feels ("Stuck at 200 views?", "Monthly 10 lakh ki sale?"), a number from the brand information, or a costly mistake. Never a slogan, never "Your brand deserves...".
+- Banned openers and words: Boost, Transform, Streamline, Elevate, Unlock, Supercharge, Discover, Revolutionize, Effortlessly, Seamless, unstoppable, game-changer.
+- Then the story: the problem, then 2 or 3 CONCRETE steps or proof points ("Step 1: do this", a before and after, a real example), then a payoff line, then one action. Every scene shows something new about THIS brand; no scene repeats another.
+- Talk like a person: contractions, short sentences, plain words. Never use internal feature names, underscores or jargon.
+- Highlight ONE key word per headline, and make the on-screen words the same as the spoken words.
+- End with one clear action, such as sending a message or visiting the site. Do not promise a free trial, price, or number that is not in the brand information.
+`;
+
 const wordBudget = () => Math.floor(maxSeconds() * 2.2);
 const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
@@ -157,6 +167,7 @@ function fitToBudget(list: ExplainerScene[]): ExplainerScene[] {
 const clean = (t: unknown): string =>
   String(t ?? "")
     .replace(/[^\u0000-\u024F\u2010-\u2027\u20AC\u20B9]/g, "")
+    .replace(/_/g, " ") // internal names such as "Write_interfaces" must never reach the screen
     .replace(/\s{2,}/g, " ")
     .trim();
 
@@ -195,7 +206,7 @@ function normaliseScene(raw: Record<string, unknown>, lang: SpokenLang = "en"): 
 /** When stock footage is configured, every video gets at least one real-footage scene. */
 function ensureBroll(list: ExplainerScene[], maxBroll: number, input?: ExplainerInput): ExplainerScene[] {
   if (maxBroll < 1 || !(process.env["PIXABAY_API_KEY"]?.trim() || process.env["PEXELS_API_KEY"]?.trim()) || (process.env["STOCK_MEDIA"] ?? "on").trim().toLowerCase() === "off") return list;
-  if (list.some((sc) => sc.layout === "broll")) return list;
+  if (maxBroll <= 0 || list.some((sc) => sc.layout === "broll")) return list;
   const out = [...list];
   // the first plain headline or statement scene after the opener
   const at = out.findIndex((sc, i) => i > 0 && i < out.length - 1 && (sc.layout === "hook" || sc.layout === "statement") && sc.title);
@@ -320,7 +331,12 @@ export async function prepareScenes(
   let scenes: ExplainerScene[] = fallback;
   const maxImages = Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_IMAGES"] ?? "2", 10) || 0);
   const count = Math.min(6, Math.max(4, Number.parseInt(process.env["EXPLAINER_SCENES"] ?? "5", 10) || 5));
-  const maxBroll = Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_BROLL"] ?? "3", 10) || 0);
+  const softwareBrand = /\b(software|saas|app|platform|ai|automation|dashboard|copilot|tool)\b/i.test(
+    `${String((brand as Record<string, unknown> | null)?.["business_name"] ?? "")} ${String((brand as Record<string, unknown> | null)?.["products_services"] ?? "")} ${String((brand as Record<string, unknown> | null)?.["description"] ?? "")}`,
+  );
+  // A software brand has nothing filmable: stock footage of strangers in corridors says nothing about it, so its
+  // videos show the product through screens, steps and numbers instead.
+  const maxBroll = softwareBrand ? 0 : Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_BROLL"] ?? "3", 10) || 0);
   const budget = wordBudget();
   const recent = await recentHooks(admin, input);
   const direction = await styleDirection(admin, input);
@@ -341,7 +357,8 @@ Call to action: ${plan.cta}
 Brand website: ${input.website}
 
 The whole video must be ${maxSeconds()} seconds or less when spoken aloud. That means the TOTAL of all "voice" lines is at most ${budget} words and every voice line is a COMPLETE sentence of at most 13 words (never a fragment that depends on the next line).
-${recent ? `Recent videos for this brand already used these hooks, so open differently: ${recent}\n` : ""}${direction}Write exactly ${count} scenes. Scene 1 is a hook that stops the scroll (a problem the audience feels). The middle scenes each teach ONE concrete thing about THIS brand using its own products, services and words. The last scene is the call to action naming ${input.brandName} (layout "cta_end").
+${recent ? `Recent videos for this brand already used these hooks, so open differently: ${recent}\n` : ""}${direction}${REEL_PLAYBOOK}
+Write exactly ${count} scenes. Scene 1 is a hook that stops the scroll (a problem the audience feels). The middle scenes each teach ONE concrete thing about THIS brand using its own products, services and words. The last scene is the call to action naming ${input.brandName} (layout "cta_end").
 
 Each scene is one screen. Choose the layout that best SHOWS the idea, vary them (never the same layout twice in a row, mix text, list, phone and comparison screens). Layouts:
 ${layoutCatalogue()}

@@ -59,6 +59,19 @@ export const AI_CLICHES = [
   "it's no secret that",
   "are you ready to",
   "say goodbye to",
+  // Stock headline openers that make every post read the same (flagged so the editor rewrites them).
+  "boost your",
+  "transform your",
+  "streamline your",
+  "elevate your",
+  "supercharge",
+  "unlock the",
+  "revolutioni[sz]e",
+  "effortless(?:ly)?",
+  "seamless(?:ly)?",
+  "discover (?:the )?(?:automated|power)",
+  "to the next level",
+  "game[- ]chang(?:er|ing)",
 ];
 
 const CLICHE_RES = AI_CLICHES.map((p) => new RegExp(p, "i"));
@@ -267,7 +280,7 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
 export function ruleFindings(rows: Row[], recent: string[], brandText?: string): RuleFinding[] {
   const out: RuleFinding[] = [];
   rows.forEach((r, index) => {
-    const all = `${text(r["title"])} ${text(r["caption"])} ${text(r["video_script"])} ${text(r["body"]).slice(0, 1500)}`;
+    const all = `${text(r["title"])} ${text(r["caption"])} ${text(r["video_script"])} ${text(r["image_prompt"])} ${text(r["body"]).slice(0, 1500)}`;
     const cliches = [...new Set(clichesIn(all))];
     let similarTo = "";
     const mine = fingerprint(r);

@@ -189,7 +189,7 @@ function pill(text: string, bg: string, size: number): Node {
 
 /** Logo (when uploaded) and the brand name, always both visible. */
 function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?: string): Node {
-  const name = h("div", { fontSize: height * 0.5, fontWeight: 800, color: textColor, letterSpacing: -0.5, marginLeft: brand.logo ? height * 0.35 : 0 }, brand.name.slice(0, 22));
+  const name = h("div", { fontSize: brand.logo ? height * 0.5 : height * 0.78, fontWeight: 800, color: textColor, letterSpacing: -0.5, marginLeft: brand.logo ? height * 0.35 : 0 }, brand.name.slice(0, 22));
   const inner = h(
     "div",
     { alignItems: "center" },

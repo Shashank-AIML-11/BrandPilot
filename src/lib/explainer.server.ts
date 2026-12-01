@@ -173,6 +173,18 @@ const clean = (t: unknown): string =>
     .replace(/\s{2,}/g, " ")
     .trim();
 
+/** Abbreviations a voice reads wrongly ("Co" as the letters "co") become the full spoken word. On-screen text is not changed. */
+export function speakable(text: string): string {
+  return text
+    .replace(/\bPvt\.?\s*Ltd\.?/gi, "Private Limited")
+    .replace(/\bLtd\.?(?=\s|$|[,.])/gi, "Limited")
+    .replace(/\bCo\.?(?=\s|$|[,.!?])/g, "Company")
+    .replace(/\bInc\.?(?=\s|$|[,.!?])/g, "Incorporated")
+    .replace(/\bMfg\.?/gi, "Manufacturing")
+    .replace(/\s&\s/g, " and ")
+    .replace(/\s{2,}/g, " ");
+}
+
 /** Hindi voice lines keep Devanagari; every other text field is Latin only (the embedded font). */
 const cleanVoice = (t: unknown, lang: SpokenLang): string =>
   lang === "hi"
@@ -183,7 +195,7 @@ const strList = (x: unknown): string[] => (Array.isArray(x) ? x.map((v) => Strin
 
 /** Cleans one scene returned by the AI so every layout always gets safe, complete fields. */
 function normaliseScene(raw: Record<string, unknown>, lang: SpokenLang = "en"): ExplainerScene | null {
-  const voice = cleanVoice(raw["voice"], lang).replace(/\*+/g, "").replace(/\s{2,}/g, " ").trim(); // plain words only: it is spoken and captioned
+  const voice = speakable(cleanVoice(raw["voice"], lang).replace(/\*+/g, "").replace(/\s{2,}/g, " ").trim()); // plain words only: it is spoken and captioned
   if (!voice) return null;
   const layoutId = LAYOUT_BY_ID.has(String(raw["layout"])) ? String(raw["layout"]) : "hook";
   const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
@@ -376,7 +388,7 @@ For every scene return ALL of these fields (use "" or [] when a field is not use
 - "a" / "b": short points for compare layouts
 - "img": a concrete picture or stock-clip idea ONLY for photo_hero, split_photo, illustration or broll; otherwise ""
 
-Use at most ${maxImages} picture layouts. Use between ${maxBroll > 0 ? 1 : 0} and ${maxBroll} "broll" (stock video) layouts: at least one scene must be "broll" when the brand can be shown through real life. Choose "broll" for scenes where real life, people at work, shops, customers or results make the brand's positioning message feel real, and give "img" as a concrete, filmable stock-footage search of 2 to 4 plain words that describe what the camera sees. It must show THIS brand's own products, craft, customers or setting (for a brass handicraft store: "brass diya lamp", "artisan hands metalwork", "festival lamps lit"; for a cafe: "barista pouring coffee"; for a clinic: "doctor patient consultation"), never a generic office, family or lifestyle scene that has nothing to do with what the brand sells. Never use the headline, abstract ideas, landmarks, places or temples, a person's name or a brand. Do not add contact details that are not in the brand information.
+Use at most ${maxImages} picture layouts. Use between ${maxBroll > 0 ? 1 : 0} and ${maxBroll} "broll" (stock video) layouts: at least one scene must be "broll" when the brand can be shown through real life. Choose "broll" for scenes where real life, people at work, shops, customers or results make the brand's positioning message feel real, and give "img" as a concrete, filmable stock-footage search of 2 to 4 plain words that describe what the camera sees. It must contain at least one word that names THIS brand's own product, material or craft (brass, diya, pottery, saree, coffee, dental) plus what the camera sees, and show its own products, craft, customers or setting (for a brass handicraft store: "brass diya lamp", "artisan hands metalwork", "festival lamps lit"; for a cafe: "barista pouring coffee"; for a clinic: "doctor patient consultation"), never a generic office, family or lifestyle scene that has nothing to do with what the brand sells. Never use the headline, abstract ideas, landmarks, places or temples, a person's name or a brand. Do not add contact details that are not in the brand information.
 Return JSON: {"scenes":[...]}`,
       SCENE_SCHEMA as unknown as Record<string, unknown>,
     );
@@ -603,7 +615,11 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   }
   if (input.logoUrl) {
     tracks.push({
-      clips: [{ asset: { type: "image", src: input.logoUrl }, start: 0, length: "end", position: "topLeft", offset: { x: 0.05, y: -0.028 }, fit: "contain", width: 72, height: 72 }],
+      clips: [
+        // a soft white tile behind the logo so it reads on any scene colour, then the logo itself at a size people can see
+        { asset: { type: "html5", html: "<div class='t'></div>", css: "html,body{margin:0;padding:0;width:240px;height:150px;background:transparent}.t{width:240px;height:150px;border-radius:28px;background:rgba(255,255,255,.94)}" }, width: 240, height: 150, start: 0, length: "end", position: "topLeft", offset: { x: 0.04, y: -0.024 } },
+        { asset: { type: "image", src: input.logoUrl }, start: 0, length: "end", position: "topLeft", offset: { x: 0.055, y: -0.03 }, fit: "contain", width: 200, height: 110 },
+      ],
     });
   }
   if (captionClips.length) tracks.push({ clips: captionClips });

@@ -28,6 +28,9 @@ export const stockEnabled = () => (Boolean(key()) || Boolean(pexelsKey())) && (p
 const photosEnabled = () => stockEnabled() && (process.env["STOCK_PHOTOS"] ?? "on").trim().toLowerCase() !== "off";
 
 const STOP = new Set("the and for with that this from your you are our into over under about a an of in on at to is it as by or be shot scene video clip footage showing shows show real natural people person someone ways way new old vs versus better best why need needs today journey start step steps make made get".split(" "));
+/** Words that match almost any stock clip ("man working", "hands") and prove nothing about the brand. A clip must match a real subject word. */
+const GENERIC = new Set("man men woman women people person hands hand working work worker workers business team lifestyle happy young smiling indoor outdoor day time life modern professional close closeup view background".split(" "));
+export const subjectWords = (q: string) => q.split(" ").filter((w) => w && !GENERIC.has(w));
 const BAD_TAGS = ["logo", "brand", "trademark", "advertising", "nsfw"];
 
 /** Short, plain search phrase from a scene idea. */
@@ -115,7 +118,7 @@ const tagList = (h: Record<string, unknown>) =>
     .filter(Boolean);
 
 function overlap(h: Record<string, unknown>, q: string): number {
-  const words = q.split(" ").filter(Boolean);
+  const words = subjectWords(q);
   const tags = tagList(h).join(" ");
   return words.filter((w) => tags.includes(w)).length;
 }
@@ -139,8 +142,11 @@ export async function stockVideo(
   const bucket = admin.storage.from("content-media");
   const sign = async (path: string) => (await bucket.createSignedUrl(path, 60 * 60 * 6)).data?.signedUrl ?? null;
   try {
-    const tags = extractTags(ctx.idea);
-    const stored = await findMatch(admin, { userId: ctx.userId, brandId: ctx.brandId, kind: "broll", aspect: "any", text: ctx.idea }, tags);
+    const queryWords = queryFrom(ctx.idea, 4).split(" ").filter(Boolean);
+    // An idea made only of generic words ("man working") would match any clip: refuse it instead of showing an unrelated one.
+    if (!subjectWords(queryWords.join(" ")).length) return null;
+    const tags = extractTags(ctx.idea).filter((t) => !GENERIC.has(t));
+    const stored = tags.length ? await findMatch(admin, { userId: ctx.userId, brandId: ctx.brandId, kind: "broll", aspect: "any", text: ctx.idea }, tags) : null;
     if (stored && !ctx.exclude?.has(stored.storage_path)) {
       const url = await sign(stored.storage_path);
       if (url) {
@@ -156,7 +162,7 @@ export async function stockVideo(
     type Cand = { id: string; url: string; score: number; page: string; author: string; duration: number; tags: string };
     const gather = async (query: string): Promise<Cand[]> => {
       const out: Cand[] = [];
-      const need = Math.min(2, query.split(" ").filter(Boolean).length);
+      const need = Math.min(2, subjectWords(query).length);
       const data = await pixabay("videos/", { q: query.slice(0, 100), video_type: "film", safesearch: "true", per_page: "20", min_height: "720" });
       for (const h of data?.hits ?? []) {
         const dur = Number(h["duration"]);
@@ -181,7 +187,7 @@ export async function stockVideo(
         const id = `pexels-${v.id}`;
         if (!(dur >= 5 && dur <= 30) || ctx.exclude?.has(`library/${ctx.userId}/${ctx.brandId ?? "none"}/broll-${id}.mp4`)) return;
         const slug = slugWords(v.url ?? "");
-        const ov = words.filter((w) => slug.some((sw) => sw.includes(w) || w.includes(sw))).length;
+        const ov = subjectWords(words.join(" ")).filter((w) => slug.some((sw) => sw.includes(w) || w.includes(sw))).length;
         const files = (v.video_files ?? []).filter((f) => f.file_type === "video/mp4" && f.link && (f.height ?? 0) > (f.width ?? 0) && (f.width ?? 0) <= 1080);
         const file = files.sort((x, y) => (y.height ?? 0) - (x.height ?? 0))[0];
         if (!file?.link || ov < 1) return;

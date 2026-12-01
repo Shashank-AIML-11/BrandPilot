@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cachedMediaUrl, signedMediaUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
 import { usePostConfirm } from "@/components/post-confirm";
+import { withContact } from "@/lib/caption-url";
 import { Badge } from "@/components/ui/badge";
 import { formatIstDateTime } from "@/lib/plan-access";
 import { Progress } from "@/components/ui/progress";
@@ -151,6 +152,24 @@ export function ContentDetailDialog({
       : Boolean((handles[channel] ?? "").trim());
 
   const selected = item?.platforms ?? [];
+
+  // The brand's website and WhatsApp link are part of every posted caption; show them here too so the preview matches what goes out.
+  const brandContact = useQuery({
+    queryKey: ["brand-contact", (item as { brand_id?: string | null } | null)?.brand_id ?? null],
+    enabled: Boolean(item),
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const brandId = (item as { brand_id?: string | null } | null)?.brand_id ?? null;
+      if (!brandId) return { website: null as string | null, whatsapp: null as string | null };
+      const full = await supabase.from("brand_profiles").select("website, whatsapp_number" as never).eq("id", brandId).maybeSingle();
+      if (!full.error) {
+        const d = full.data as unknown as { website?: string | null; whatsapp_number?: string | null } | null;
+        return { website: d?.website ?? null, whatsapp: d?.whatsapp_number ?? null };
+      }
+      const basic = await supabase.from("brand_profiles").select("website").eq("id", brandId).maybeSingle();
+      return { website: (basic.data as { website?: string | null } | null)?.website ?? null, whatsapp: null as string | null };
+    },
+  });
 
   const publish = useServerFn(publishContentItem);
 
@@ -351,7 +370,7 @@ export function ContentDetailDialog({
         {item.caption && (
           <div className="rounded-xl border border-border p-4">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Caption</p>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{linkify(item.caption)}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{linkify(withContact(item.caption, { website: brandContact.data?.website, whatsapp: brandContact.data?.whatsapp }, item.type))}</p>
             {item.hashtags && <p className="mt-2 text-sm text-primary">{item.hashtags}</p>}
           </div>
         )}

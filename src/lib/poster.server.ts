@@ -75,7 +75,17 @@ export function posterCopyFor(
     .replace(/^https?:\/\//i, "")
     .replace(/^www\./i, "")
     .replace(/\/.*$/, "");
-  const clip = (t: string, words: number) => t.replace(/[#*_"]/g, "").trim().split(/\s+/).slice(0, words).join(" ");
+  // The writer sometimes copies the template labels ("POINT 1:", "HEADLINE:", "CTA:") onto the poster. They are
+  // instructions, not copy, so they are removed before the words are counted.
+  const clip = (t: string, words: number) =>
+    t
+      .replace(/[#*_"]/g, "")
+      .trim()
+      .replace(/^(?:point|pt|headline|cta|call to action|myth|fact)\s*\d*\s*[:.\-–)]\s*/i, "")
+      .trim()
+      .split(/\s+/)
+      .slice(0, words)
+      .join(" ");
   const rawCopy = String(item.image_prompt ?? "");
   // The writer sometimes separates the parts with a single "|" instead of "||".
   const parts = rawCopy.split(rawCopy.includes("||") ? "||" : /\s\|\s/).map((p) => p.trim()).filter(Boolean);
@@ -158,11 +168,11 @@ function pill(text: string, bg: string, size: number): Node {
 
 /** Logo (when uploaded) and the brand name, always both visible. */
 function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?: string): Node {
-  const name = h("div", { fontSize: height * 0.5, fontWeight: 800, color: textColor, letterSpacing: -0.5, marginLeft: brand.logo ? height * 0.3 : 0 }, brand.name.slice(0, 22));
+  const name = h("div", { fontSize: height * 0.5, fontWeight: 800, color: textColor, letterSpacing: -0.5, marginLeft: brand.logo ? height * 0.35 : 0 }, brand.name.slice(0, 22));
   const inner = h(
     "div",
     { alignItems: "center" },
-    brand.logo ? img(dataUri(brand.logo.bytes, brand.logo.mime), { height, objectFit: "contain" }) : null,
+    brand.logo ? img(dataUri(brand.logo.bytes, brand.logo.mime), { height: Math.round(height * 1.7), maxWidth: Math.round(height * 3.4), objectFit: "contain" }) : null,
     name,
   );
   if (!chipBg) return inner;

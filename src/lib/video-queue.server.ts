@@ -14,7 +14,6 @@ import {
   VIDEO_TYPES,
   SHARED_IMAGE_TYPES,
   SHARED_VIDEO_TYPES,
-  sharedImagePath,
   sharedVideoPath,
 } from "@/lib/content.server";
 import { loadBrand } from "@/lib/brand.server";
@@ -666,24 +665,29 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
       // whether a sibling type on the same day already rendered the
       // shared image before paying for a fresh generation.
       if ((SHARED_IMAGE_TYPES as string[]).includes(item.type)) {
-        const path = sharedImagePath(item.user_id, item.scheduled_date, item.brand_id);
-        const { data: sibling } = await admin
-          .from("content_items")
-          .select("id")
-          .eq("user_id", item.user_id)
-          .filter("brand_id", brandOp(item.brand_id), item.brand_id ?? null)
-          .eq("scheduled_date", item.scheduled_date)
-          .in("type", SHARED_IMAGE_TYPES)
-          .eq("image_url", path)
-          .limit(1)
-          .maybeSingle();
+        // Each card gets its own picture. Two cards share one only when their poster copy is identical.
+        const path = `${item.user_id}/${item.scheduled_date}${item.brand_id ? `-${item.brand_id}` : ""}-${item.id}-social.png`;
+        const { data: sibling } = item.image_prompt
+          ? await admin
+              .from("content_items")
+              .select("id, image_url")
+              .eq("user_id", item.user_id)
+              .filter("brand_id", brandOp(item.brand_id), item.brand_id ?? null)
+              .eq("scheduled_date", item.scheduled_date)
+              .in("type", SHARED_IMAGE_TYPES)
+              .eq("image_prompt", item.image_prompt)
+              .not("image_url", "is", null)
+              .neq("id", item.id)
+              .limit(1)
+              .maybeSingle()
+          : { data: null };
 
-        if (sibling) {
+        if (sibling?.image_url) {
           // Already rendered by a sibling — just point this row at the
           // same file. No generation call, no cost.
           const { error: updateError } = await admin
             .from("content_items")
-            .update({ image_url: path })
+            .update({ image_url: sibling.image_url })
             .eq("id", item.id)
             .is("image_url", null);
           if (updateError) throw new Error(updateError.message);

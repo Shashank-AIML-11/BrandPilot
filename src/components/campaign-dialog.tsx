@@ -46,6 +46,13 @@ const LAUNCH_PLAN: Array<{ day: number; type: string; time: string; topic: strin
   { day: 6, type: "linkedin_post", time: "09:00", topic: "Week one results from the case-study business, and what we learned. Next: the following businesses to get a free week. Pay annually and save 40% (wording as in Current offers)." },
   { day: 6, type: "twitter_post", time: "10:00", topic: "Week one done. Brand growth on autopilot, set up once. Pay annually and save 40%." },
   { day: 6, type: "instagram_post", time: "20:00", topic: "Thank you to everyone who sent their website this week. Next free weeks open now. Pay annually and save 40%." },
+  { day: 0, type: "instagram_reel", time: "19:00", topic: "Reel: your brand grows on autopilot. Set up once, LOVIZA writes, designs, schedules and posts. Send your website for a free week." },
+  { day: 1, type: "instagram_reel", time: "19:00", topic: "Reel: day 1 of 7 with the case-study business. What a week of posting by hand costs an owner, and what autopilot changes." },
+  { day: 2, type: "instagram_reel", time: "19:00", topic: "Reel: the week LOVIZA built, shown post by post, with nobody writing a word by hand." },
+  { day: 3, type: "instagram_reel", time: "19:00", topic: "Reel: for agencies and freelancers, run many clients from one account. Anyone can earn 20% on every payment their referrals make." },
+  { day: 4, type: "instagram_reel", time: "19:00", topic: "Reel: three things to check on your business page in 60 seconds: last post, clear offer, clear next step." },
+  { day: 5, type: "instagram_reel", time: "19:00", topic: "Reel: day 6 of 7, how the case-study business is doing, real results only." },
+  { day: 6, type: "instagram_reel", time: "19:00", topic: "Reel: week one done. Set up once, never post again. Next free weeks open. Pay annually and save 40%." },
 ];
 
 function addDaysIso(iso: string, n: number): string {

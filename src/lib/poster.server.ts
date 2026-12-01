@@ -370,6 +370,31 @@ function buildTemplate(
   return null;
 }
 
+/** Brand's own screenshot shown in a browser window, with headline, proof chips and the call to action. */
+function screenFrame(W: number, H: number, photo: string, copy: PosterCopy, brand: PosterBrand): Node {
+  const primary = cleanColor(brand.colors?.primary, "#4f46e5");
+  const secondary = cleanColor(brand.colors?.secondary, "#0f172a");
+  const accent = cleanColor(brand.colors?.accent, "#f59e0b");
+  const pad = 64;
+  const inner = W - pad * 2;
+  const bar = 54;
+  const winH = Math.round(Math.min(H * 0.42, inner * 0.68));
+  const pts = copy.points.length ? copy.points : copy.subline ? [copy.subline] : [];
+  const dot = (c: string) => h("div", { width: 16, height: 16, borderRadius: 9999, backgroundColor: c, marginRight: 10 });
+  return h("div", { width: W, height: H, fontFamily: "Poppins", position: "relative", overflow: "hidden", flexDirection: "column", padding: pad, backgroundImage: `linear-gradient(160deg, ${primary}, ${secondary})` },
+    h("div", { position: "absolute", top: -W * 0.3, right: -W * 0.25, width: W * 0.8, height: W * 0.8, borderRadius: 9999, backgroundColor: accent, opacity: 0.16 }),
+    logoNode(brand, 60, "#0f172a", "#ffffffee"),
+    h("div", { marginTop: 36, flexDirection: "column" }, headlineNode(copy.headline, 74, "#ffffff", accent, inner)),
+    h("div", { marginTop: 40, width: inner, flexDirection: "column", borderRadius: 28, overflow: "hidden", backgroundColor: "#ffffff", border: `6px solid #ffffff`, boxShadow: "0 30px 60px rgba(0,0,0,0.45)" },
+      h("div", { height: bar, width: inner - 12, backgroundColor: "#e2e8f0", alignItems: "center", paddingLeft: 22 }, dot("#f87171"), dot("#fbbf24"), dot("#34d399"),
+        h("div", { marginLeft: 18, flexGrow: 1, height: 28, borderRadius: 14, backgroundColor: "#ffffff", marginRight: 22, alignItems: "center", paddingLeft: 16, fontSize: 16, color: "#64748b", fontWeight: 600 }, contactLine({ website: brand.website }))),
+      img(photo, { width: inner - 12, height: winH - bar, objectFit: "cover", objectPosition: "top" })),
+    pts.length ? h("div", { flexWrap: "wrap", marginTop: 34 }, ...pts.slice(0, 3).map((t) => h("div", { marginRight: 14, marginBottom: 14, backgroundColor: "#ffffff", color: "#0f172a", fontSize: 30, fontWeight: 600, padding: "10px 26px", borderRadius: 999 }, t))) : null,
+    h("div", { position: "absolute", left: pad, bottom: pad, width: inner, justifyContent: "space-between", alignItems: "center" },
+      pill(copy.cta, accent, 34),
+      h("div", { fontSize: 26, fontWeight: 600, color: "#ffffff", opacity: 0.9 }, contactLine(brand))));
+}
+
 function build(
   variant: number,
   W: number,
@@ -378,7 +403,9 @@ function build(
   copy: PosterCopy,
   brand: PosterBrand,
   template?: string | null,
+  framed?: boolean,
 ): Node {
+  if (framed && photo && template !== "type_only") return screenFrame(W, H, photo, copy, brand);
   if (template) {
     const designed = buildTemplate(template, W, H, photo, copy, brand);
     if (designed) return designed;
@@ -474,6 +501,8 @@ export async function composePoster(opts: {
   seed: string;
   /** Template id from the variety planner; unset keeps the classic hash-picked layout. */
   template?: string | null;
+  /** The photo is one of the brand's own screenshots: show it in a browser frame instead of cropping it. */
+  framed?: boolean;
   /** Called when the layout engine failed and the basic poster was drawn instead. */
   onFallback?: (error: unknown) => void;
 }): Promise<Uint8Array> {
@@ -492,6 +521,7 @@ export async function composePoster(opts: {
     opts.copy,
     opts.brand,
     opts.template,
+    opts.framed,
   );
   try {
     return await renderPng(tree, w, hh, [font(POPPINS_400, 400), font(POPPINS_600, 600), font(POPPINS_800, 800)]);

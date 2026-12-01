@@ -63,6 +63,9 @@ async function explainerInputFor(
  * so posts show the real product and screens instead of a made-up picture. Used for OWN_PHOTO_SHARE percent of the
  * cards (default 70), chosen by the card's id, so the rest still get a fresh photo. Returns null when the brand has none.
  */
+/** Photos that came from the brand's own uploads (so the poster frames them instead of cropping). */
+const OWN_PHOTOS = new WeakSet<Uint8Array>();
+
 async function assetPhoto(admin: AdminClient, item: { id: string; user_id: string; brand_id: string | null }): Promise<Uint8Array | null> {
   try {
     const share = Math.max(0, Math.min(100, Number(process.env["OWN_PHOTO_SHARE"] ?? 70) || 70));
@@ -70,7 +73,9 @@ async function assetPhoto(admin: AdminClient, item: { id: string; user_id: strin
     for (const ch of item.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     if (h % 100 >= share) return null;
     const { brandPhotoBytes } = await import("@/lib/stock-media.server");
-    return await brandPhotoBytes(admin as never, { userId: item.user_id, brandId: item.brand_id, seed: item.id, used: new Set() });
+    const own = await brandPhotoBytes(admin as never, { userId: item.user_id, brandId: item.brand_id, seed: item.id, used: new Set() });
+    if (own) OWN_PHOTOS.add(own);
+    return own;
   } catch {
     return null;
   }
@@ -161,6 +166,7 @@ async function designPoster(
     const designed = await composePoster({
       photo,
       template,
+      framed: !!photo && OWN_PHOTOS.has(photo),
       copy: posterCopyFor(item, { website: String(brand?.["website"] ?? ""), whatsapp: String(brand?.["whatsapp_number"] ?? "") }),
       brand: {
         name: String(brand?.["business_name"] ?? ""),

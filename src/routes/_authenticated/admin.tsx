@@ -402,9 +402,6 @@ function AdminPage() {
               )}
             </ul>
           </div>
-              </ul>
-            </div>
-          )}
         </TabsContent>
 
         {data.isRoot && (

@@ -197,28 +197,6 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
    */
   const isRoot = Boolean(me?.isRoot);
   const [campaignOpen, setCampaignOpen] = useState(false);
-  // Campaign calendar: open on the week of the campaign's first card (once).
-  const jumped = useRef(false);
-  useEffect(() => {
-    if (!campaign || jumped.current || scope.loading) return;
-    jumped.current = true;
-    void (async () => {
-      const { data } = await supabase
-        .from("content_items")
-        .select("scheduled_date")
-        .match(scope.brandId ? { brand_id: scope.brandId } : {})
-        .eq("style_meta->>campaign", "true")
-        .eq("calendar_hidden", false)
-        .order("scheduled_date", { ascending: true })
-        .limit(1);
-      const first = (data as unknown as Array<{ scheduled_date: string }> | null)?.[0]?.scheduled_date;
-      if (first) {
-        const d = startOfWeek(parseISO(first), { weekStartsOn: 1 });
-        setWeekStart(d);
-        setCursor(startOfMonth(d));
-      }
-    })();
-  }, [campaign, scope.loading, scope.brandId]);
   // The root (owner) account can select and post any card: any date, reviewed or not,
   // with Autopost on or off. Failed cards still have nothing to post.
   const canPostNow = (item: ContentItem) =>
@@ -246,6 +224,28 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const monthKey = format(cursor, "yyyy-MM");
   // Agency (Scale) accounts work on one brand at a time; single-brand accounts have no filter.
   const scope = useBrandScope();
+  // Campaign calendar: open on the week of the campaign's first card (once).
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!campaign || jumped.current || scope.loading) return;
+    jumped.current = true;
+    void (async () => {
+      const { data } = await supabase
+        .from("content_items")
+        .select("scheduled_date")
+        .match(scope.brandId ? { brand_id: scope.brandId } : {})
+        .eq("style_meta->>campaign", "true")
+        .eq("calendar_hidden", false)
+        .order("scheduled_date", { ascending: true })
+        .limit(1);
+      const first = (data as unknown as Array<{ scheduled_date: string }> | null)?.[0]?.scheduled_date;
+      if (first) {
+        const d = startOfWeek(parseISO(first), { weekStartsOn: 1 });
+        setWeekStart(d);
+        setCursor(startOfMonth(d));
+      }
+    })();
+  }, [campaign, scope.loading, scope.brandId]);
   const brandFilter = scope.brandId ? { brand_id: scope.brandId } : {};
   const monthStart = startOfMonth(cursor);
   const monthEnd = endOfMonth(cursor);

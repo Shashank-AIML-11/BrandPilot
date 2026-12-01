@@ -41,6 +41,24 @@ export async function publishItemToChannels(
     throw new Error(`Blocked by safety check (${verdict.reason}). This content cannot be posted.`);
   }
 
+  // Every post carries the brand's website and a WhatsApp link, including cards made before this was added.
+  try {
+    const { withContact } = await import("@/lib/caption-url");
+    let brandRow: { website?: string | null; whatsapp_number?: string | null } | null = null;
+    if (item.brand_id) {
+      const full = await supabaseAdmin.from("brand_profiles").select("website, whatsapp_number" as never).eq("id", item.brand_id).maybeSingle();
+      brandRow = (full.data as unknown as typeof brandRow) ?? null;
+      if (full.error) {
+        const basic = await supabaseAdmin.from("brand_profiles").select("website").eq("id", item.brand_id).maybeSingle();
+        brandRow = (basic.data as unknown as typeof brandRow) ?? null;
+      }
+    }
+    const br = brandRow as { website?: string | null; whatsapp_number?: string | null } | null;
+    if (br) item.caption = withContact(item.caption, { website: br.website, whatsapp: br.whatsapp_number }, item.type);
+  } catch {
+    /* posting continues without the extra lines */
+  }
+
   const already = new Set(item.published_channels ?? []);
   // A repost deliberately sends the card again to channels it already went to.
   const targets = opts.repost ? channels : channels.filter((c) => !already.has(c));

@@ -557,7 +557,9 @@ export async function composePosterBasic(opts: { photo: Uint8Array | null; copy:
   const ctaH = Math.round(ctaSize * 2.1);
   const ctaW = cta ? Math.min(inner, Math.round(f[800].getAdvanceWidth(cta, ctaSize) + ctaSize * 2)) : 0;
   const lineGap = hSize * 1.18;
-  const blockH = head.length * lineGap + (supportSrc.length ? 24 + supportSrc.length * subSize * 1.5 : 0) + (cta ? 36 + ctaH : 0);
+  // Wrap the supporting lines first so the block height counts every wrapped line (otherwise the button falls off the bottom).
+  const supportLines = supportSrc.flatMap((l) => wrapByWidth(f[400], l, subSize, inner).slice(0, 2)).slice(0, 5);
+  const blockH = head.length * lineGap + (supportLines.length ? 24 + supportLines.length * subSize * 1.5 : 0) + (cta ? 12 + ctaH : 0) + 40;
   const bottom = hh - pad;
   let y = bottom - blockH + hSize;
   const parts: string[] = [`<rect x="${pad}" y="${y - hSize - 30}" width="${Math.round(w * 0.12)}" height="10" rx="5" fill="${accent}"/>`];
@@ -566,11 +568,9 @@ export async function composePosterBasic(opts: { photo: Uint8Array | null; copy:
     y += lineGap;
   });
   y += 24 - (lineGap - hSize);
-  supportSrc.forEach((l) => {
-    wrapByWidth(f[400], l, subSize, inner).slice(0, 2).forEach((ln) => {
-      parts.push(text(f[400], ln, pad, y, subSize, "#ffffff", 0.95));
-      y += subSize * 1.5;
-    });
+  supportLines.forEach((ln) => {
+    parts.push(text(f[400], ln, pad, y, subSize, "#ffffff", 0.95));
+    y += subSize * 1.5;
   });
   if (cta) {
     y += 12;

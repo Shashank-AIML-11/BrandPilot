@@ -333,8 +333,9 @@ async function runJob(admin: AdminClient, job: JobRow) {
       console.log(`[quality] ${polished.note}`);
     }
     {
-      const { addWebsiteToRows } = await import("@/lib/caption-url");
-      rows = addWebsiteToRows(rows as never, (brand as { website?: string | null }).website) as typeof rows;
+      const { addContactToRows } = await import("@/lib/caption-url");
+      const b = brand as { website?: string | null; whatsapp_number?: string | null };
+      rows = addContactToRows(rows as never, { website: b.website, whatsapp: b.whatsapp_number }) as typeof rows;
     }
     if (Object.keys(campaign).length) rows = applyCampaign(rows as never, campaign, campaignAutopost) as typeof rows;
 

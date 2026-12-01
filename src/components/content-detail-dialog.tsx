@@ -348,7 +348,7 @@ export function ContentDetailDialog({
         {item.caption && (
           <div className="rounded-xl border border-border p-4">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Caption</p>
-            <p className="mt-1 text-sm">{item.caption}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{linkify(item.caption)}</p>
             {item.hashtags && <p className="mt-2 text-sm text-primary">{item.hashtags}</p>}
           </div>
         )}
@@ -440,5 +440,18 @@ function CarouselSlides({
         );
       })}
     </div>
+  );
+}
+
+/** Turns web addresses in a caption into links, so they can be opened from the preview. */
+function linkify(text: string): React.ReactNode[] {
+  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+    /^https?:\/\//.test(part) ? (
+      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
   );
 }

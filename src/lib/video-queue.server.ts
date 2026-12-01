@@ -58,6 +58,24 @@ async function explainerInputFor(
   return { ...input, scenes };
 }
 
+/**
+ * One of the brand's OWN uploaded images (Brand Profile > Brand assets and product photos) for a poster or cover,
+ * so posts show the real product and screens instead of a made-up picture. Used for OWN_PHOTO_SHARE percent of the
+ * cards (default 70), chosen by the card's id, so the rest still get a fresh photo. Returns null when the brand has none.
+ */
+async function assetPhoto(admin: AdminClient, item: { id: string; user_id: string; brand_id: string | null }): Promise<Uint8Array | null> {
+  try {
+    const share = Math.max(0, Math.min(100, Number(process.env["OWN_PHOTO_SHARE"] ?? 70) || 70));
+    let h = 0;
+    for (const ch of item.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    if (h % 100 >= share) return null;
+    const { brandPhotoBytes } = await import("@/lib/stock-media.server");
+    return await brandPhotoBytes(admin as never, { userId: item.user_id, brandId: item.brand_id, seed: item.id, used: new Set() });
+  } catch {
+    return null;
+  }
+}
+
 /** True when the planner chose a type-only template (no photo needed, so no image is generated). */
 async function templateNeedsNoPhoto(admin: AdminClient, itemId: string): Promise<boolean> {
   try {
@@ -702,7 +720,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
         const brand = await loadBrand(admin, item.user_id, item.brand_id);
         const photo = (forcePlain || (await templateNeedsNoPhoto(admin, item.id)))
           ? null
-          : (await savedPhoto(admin, item as never)) ?? await photoFor(
+          : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
               admin,
               item as never,
               imagePromptFor(item as never, brand as never),
@@ -741,7 +759,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
           .maybeSingle();
         if (!coverSibling) {
           const coverBrand = await loadBrand(admin, item.user_id, item.brand_id);
-          const coverPhoto = forcePlain ? null : (await savedPhoto(admin, item as never)) ?? await photoFor(
+          const coverPhoto = forcePlain ? null : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
             admin,
             item as never,
             imagePromptFor(item as never, coverBrand as never),
@@ -770,7 +788,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
       const brand = await loadBrand(admin, item.user_id, item.brand_id);
       const photo = (forcePlain || (await templateNeedsNoPhoto(admin, item.id)))
         ? null
-        : (await savedPhoto(admin, item as never)) ?? await photoFor(
+        : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
             admin,
             item as never,
             imagePromptFor(item as never, brand as never),

@@ -332,6 +332,10 @@ async function runJob(admin: AdminClient, job: JobRow) {
       rows = polished.rows;
       console.log(`[quality] ${polished.note}`);
     }
+    {
+      const { addWebsiteToRows } = await import("@/lib/caption-url");
+      rows = addWebsiteToRows(rows as never, (brand as { website?: string | null }).website) as typeof rows;
+    }
     if (Object.keys(campaign).length) rows = applyCampaign(rows as never, campaign, campaignAutopost) as typeof rows;
 
     /*

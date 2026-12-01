@@ -65,6 +65,8 @@ export type Database = {
           updated_at: string
           user_id: string
           website: string
+          whatsapp_number: string
+          voice_style: string
         }
         Insert: {
           industry?: string
@@ -91,6 +93,8 @@ export type Database = {
           updated_at?: string
           user_id: string
           website?: string
+          whatsapp_number?: string
+          voice_style?: string
         }
         Update: {
           industry?: string
@@ -117,6 +121,8 @@ export type Database = {
           updated_at?: string
           user_id?: string
           website?: string
+          whatsapp_number?: string
+          voice_style?: string
         }
         Relationships: []
       }

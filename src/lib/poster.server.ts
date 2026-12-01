@@ -13,6 +13,8 @@ export interface PosterBrand {
   name: string;
   website: string;
   logo?: { bytes: Uint8Array; mime: string } | null;
+  /** WhatsApp / contact number shown in the poster footer instead of the website when set. */
+  whatsapp?: string;
   colors?: { primary?: string; secondary?: string; accent?: string } | null;
 }
 
@@ -67,14 +69,19 @@ const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >
  */
 const WEAK_HEADLINE = /^(a day in|day in the life|inside\b|behind the scenes|meet\b|\d+ (?:wins|ways|tips|things|reasons)\b|how to win|our (?:team|story|mission)|how it works|why choose us|our services|quality you can trust|about us|welcome|checklist|tips|guide|benefits|features|overview|our process|learn more)\b/i;
 
+/** The line shown at the foot of a poster: the WhatsApp number when the brand set one, else the website. */
+export function contactLine(brand: { website?: string | null; whatsapp?: string | null }): string {
+  const wa = String(brand.whatsapp ?? "").trim();
+  if (wa) return `WhatsApp ${wa}`;
+  return String(brand.website ?? "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/.*$/, "");
+}
+
 export function posterCopyFor(
   item: { title?: string | null; summary?: string | null; image_prompt?: string | null },
-  brand: { website?: string | null },
+  brand: { website?: string | null; whatsapp?: string | null },
 ): PosterCopy {
-  const host = String(brand.website ?? "")
-    .replace(/^https?:\/\//i, "")
-    .replace(/^www\./i, "")
-    .replace(/\/.*$/, "");
+  const host = contactLine(brand);
+  const visit = brand.whatsapp?.trim() ? "Message us on WhatsApp" : host ? `Visit ${host}` : "Learn more";
   // The writer sometimes copies the template labels ("POINT 1:", "HEADLINE:", "CTA:") onto the poster. They are
   // instructions, not copy, so they are removed before the words are counted.
   const clip = (t: string, words: number) =>
@@ -101,7 +108,7 @@ export function posterCopyFor(
       headline: unlabel(weak && String(item.title ?? "").trim() ? clip(String(item.title), 9) : first),
       points,
       subline: "",
-      cta: clip(cta, 4) || (host ? `Visit ${host}` : "Learn more"),
+      cta: clip(cta, 5) || visit,
     };
   }
   const sentence = String(item.summary ?? "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s/)[0] ?? "";
@@ -109,7 +116,7 @@ export function posterCopyFor(
     headline: clip(String(item.title ?? ""), 9),
     points: [],
     subline: sentence.length > 118 ? `${sentence.slice(0, 115).replace(/\s+\S*$/, "")}…` : sentence,
-    cta: host ? `Visit ${host}` : "Learn more",
+    cta: visit,
   };
 }
 
@@ -206,7 +213,7 @@ function buildTemplate(
   const inner = W - pad * 2;
   const root = { width: W, height: H, fontFamily: "Poppins", position: "relative", overflow: "hidden", flexDirection: "column" } as const;
   const pts = copy.points.length ? copy.points : copy.subline ? [copy.subline] : [];
-  const web = brand.website.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  const web = contactLine(brand);
   const fade = (bg: string, a: number) =>
     photo ? img(photo, { position: "absolute", top: 0, left: 0, width: W, height: H, objectFit: "cover", opacity: a }) : h("div", { position: "absolute", top: 0, left: 0, width: W, height: H, backgroundColor: bg });
 
@@ -436,7 +443,7 @@ function build(
         img(photo, { width: W - pad * 2, height: cardH, objectFit: "cover" })),
       h("div", { position: "absolute", left: pad, bottom: pad, width: W - pad * 2, justifyContent: "space-between", alignItems: "center" },
         pill(copy.cta, accent, 32),
-        h("div", { fontSize: 28, fontWeight: 600, color: fg, opacity: 0.85 }, brand.website.replace(/^https?:\/\//i, "").replace(/\/.*$/, ""))),
+        h("div", { fontSize: 28, fontWeight: 600, color: fg, opacity: 0.85 }, contactLine(brand))),
     );
   }
 
@@ -652,7 +659,7 @@ function buildSlide(
   const accent = cleanColor(brand.colors?.accent, "#f59e0b");
   const pad = 80;
   const inner = W - pad * 2;
-  const web = brand.website.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  const web = contactLine(brand);
   const isCover = index === 0;
   const isLast = total > 1 && index === total - 1;
 
@@ -709,7 +716,7 @@ export function composeCarouselSlide(opts: Parameters<typeof composeCarouselSlid
     } catch (first) {
       console.error("[carousel] slide layout failed, drawing the simple fallback", first, JSON.stringify({
         slide: opts.slide, index: opts.index, total: opts.total, style: opts.style, hasPhoto: !!opts.photo,
-        brand: { name: opts.brand.name, website: opts.brand.website, colors: opts.brand.colors, logo: opts.brand.logo ? { mime: opts.brand.logo.mime, bytes: opts.brand.logo.bytes.length } : null },
+        brand: { name: opts.brand.name, website: opts.brand.website, whatsapp: opts.brand.whatsapp ?? "", colors: opts.brand.colors, logo: opts.brand.logo ? { mime: opts.brand.logo.mime, bytes: opts.brand.logo.bytes.length } : null },
       }));
       return composeCarouselSlideFallback(opts);
     }
@@ -817,7 +824,7 @@ async function composeCarouselSlideFallback(opts: Parameters<typeof composeCarou
   y += 30;
   sub.forEach((l) => { parts.push(text(f[400], l, pad, y, 38, fg, 0.9)); y += 38 * 1.4; });
   if (isLast) {
-    const web = opts.brand.website.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+    const web = contactLine(opts.brand);
     const label = web ? `Visit ${web}` : "Get started";
     const bw = Math.min(inner, f[800].getAdvanceWidth(label, 36) + 90);
     y += 40;

@@ -48,15 +48,25 @@ export function pickVideoLanguage(brandLanguages: string | null | undefined, see
   return day % 2 === 0 ? "hi" : "en";
 }
 
-/** Model, voice and language code for the voice-over of a spoken language. */
-export function voiceSpecFor(lang: SpokenLang): VoiceSpec {
-  const env = lang === "hi" ? process.env["SHOTSTACK_VOICE_HI"]?.trim() : "";
-  if (env) {
-    const [model, voice, language] = env.includes(":") ? env.split(":").map((x) => x.trim()) : ["elevenlabs-multilingual-v2", env];
-    return { model: model || "elevenlabs-multilingual-v2", voice: voice || undefined, ...(language ? { language } : {}) };
-  }
+/** Voice choices a brand can pick in its Brand Profile (empty = the app-wide default voice). */
+export const VOICE_STYLES = [
+  { value: "", label: "Default voice" },
+  { value: "indian_english", label: "Indian English (warm, female)" },
+] as const;
+
+/** "model:voice:language" (or just a voice name) from an env value or a saved style. */
+function parseVoice(value: string): VoiceSpec {
+  const [model, voice, language] = value.includes(":") ? value.split(":").map((x) => x.trim()) : ["elevenlabs-multilingual-v2", value];
+  return { model: model || "elevenlabs-multilingual-v2", voice: voice || undefined, ...(language ? { language } : {}) };
+}
+
+/** Model, voice and language code for the voice-over of a spoken language. A brand's own voice style wins for English. */
+export function voiceSpecFor(lang: SpokenLang, style?: string | null): VoiceSpec {
+  if (lang === "en" && style === "indian_english") return { model: "polly-neural", voice: "Kajal", language: "en-IN" };
+  const env = lang === "hi" ? process.env["SHOTSTACK_VOICE_HI"]?.trim() : process.env["SHOTSTACK_VOICE"]?.trim();
+  if (env) return parseVoice(env);
   if (lang === "hi") return { model: "polly-neural", voice: "Kajal", language: "hi-IN" };
-  return { model: "elevenlabs-multilingual-v2", voice: process.env["SHOTSTACK_VOICE"]?.trim() || undefined };
+  return { model: "elevenlabs-multilingual-v2", voice: undefined };
 }
 
 /**

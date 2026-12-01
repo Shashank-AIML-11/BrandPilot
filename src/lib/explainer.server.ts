@@ -56,6 +56,8 @@ export interface ExplainerInput {
   photoPrompt?: string | null;
   /** Spoken language of the video. English unless set; picks SHOTSTACK_VOICE_<CODE> (e.g. _HI, _MR, _TA) when that env var exists. */
   language?: SpokenLang | null;
+  /** The brand's chosen voice-over voice (Brand Profile). Empty = the app-wide default. */
+  voiceStyle?: string | null;
 }
 
 const H = (process.env["EXPLAINER_ASPECT"] ?? "9:16").trim() === "4:5" ? 900 : 1280;
@@ -501,7 +503,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   const scenes = input.scenes && input.scenes.length >= 3 ? input.scenes : fallbackScenes(input);
   const last = scenes.length - 1;
   const spoken: SpokenLang = scenes[0]?.lang === "hi" ? "hi" : "en";
-  const spec = voiceSpecFor(spoken);
+  const spec = voiceSpecFor(spoken, input.voiceStyle);
   // English needs SHOTSTACK_VOICE to be set (silent otherwise); Hindi always has a default native voice
   const synced = spoken === "hi" || Boolean(spec.voice); // with a voice, every scene lasts exactly as long as its voice line
   const FIXED = Math.min(5, Math.floor((maxSeconds() / scenes.length) * 10) / 10); // silent mode: still within the limit

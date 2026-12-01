@@ -165,10 +165,15 @@ export async function stockVideo(
         const id = `${h["id"]}`;
         if (ctx.exclude?.has(`library/${ctx.userId}/${ctx.brandId ?? "none"}/broll-${id}.mp4`)) continue;
         const v = h["videos"] as Record<string, { url?: string; width?: number; height?: number; size?: number }> | undefined;
-        const file = v?.["small"]?.url ? v["small"] : v?.["medium"]?.url ? v["medium"] : null;
+        // The clip is cropped to a tall 720x1280 frame, so a small file is stretched and looks blurry.
+        // Take the sharpest file that is at least 720 tall and under the size limit; never the tiny one.
+        const tryFiles = [v?.["large"], v?.["medium"], v?.["small"]].filter(
+          (f): f is { url?: string; width?: number; height?: number; size?: number } => Boolean(f?.url) && (f?.height ?? 0) >= 720 && (f?.size ?? 0) < 30_000_000,
+        );
+        const file = tryFiles[0] ?? null;
         const ov = overlap(h, query);
-        if (!file?.url || ov < need || (file.size ?? 0) >= 30_000_000) continue;
-        out.push({ id, url: file.url, score: ov * 2 + ((file.height ?? 0) > (file.width ?? 0) ? 3 : 0), page: String(h["pageURL"] ?? ""), author: String(h["user"] ?? ""), duration: dur, tags: tg.join(" ") });
+        if (!file?.url || ov < need) continue;
+        out.push({ id, url: file.url, score: ov * 2 + ((file.height ?? 0) > (file.width ?? 0) ? 3 : 0) + ((file.height ?? 0) >= 1080 ? 2 : 0), page: String(h["pageURL"] ?? ""), author: String(h["user"] ?? ""), duration: dur, tags: tg.join(" ") });
       }
       const words = query.split(" ").filter(Boolean);
       (await pexelsVideos(query)).forEach((v, rank) => {

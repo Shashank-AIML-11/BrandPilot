@@ -18,6 +18,7 @@ import { ChannelConnections } from "@/components/channel-connections";
 import { ProductPhotos } from "@/components/product-photos";
 import { BrandDocuments } from "@/components/brand-documents";
 import { FilePreview, usePreview } from "@/components/file-preview";
+import { VOICE_STYLES } from "@/lib/languages";
 import { WebsiteScan, type ScanApproval } from "@/components/website-scan";
 import { syncBrain } from "@/lib/brain-sync";
 import { useMe } from "@/components/app-shell";
@@ -68,6 +69,8 @@ const SOCIALS = [
 interface FormState {
   business_name: string;
   website: string;
+  whatsapp_number: string;
+  voice_style: string;
   description: string;
   products_services: string;
   icp: string;
@@ -91,6 +94,8 @@ interface FormState {
 const EMPTY: FormState = {
   business_name: "",
   website: "",
+  whatsapp_number: "",
+  voice_style: "",
   description: "",
   products_services: "",
   icp: "",
@@ -470,6 +475,8 @@ function BrandProfilePage() {
     const loaded: FormState = {
       business_name: data.business_name ?? "",
       website: data.website ?? "",
+      whatsapp_number: (data as { whatsapp_number?: string | null }).whatsapp_number ?? "",
+      voice_style: (data as { voice_style?: string | null }).voice_style ?? "",
       description: data.description ?? "",
       products_services: data.products_services ?? "",
       icp: data.icp ?? "",
@@ -512,6 +519,8 @@ function BrandProfilePage() {
         user_id: userData.user.id,
         business_name: form.business_name.trim(),
         website: form.website.trim(),
+        whatsapp_number: form.whatsapp_number.trim(),
+        voice_style: form.voice_style,
         description: form.description.trim(),
         products_services: form.products_services.trim(),
         icp: form.icp.trim(),
@@ -707,6 +716,30 @@ function BrandProfilePage() {
               value={form.website}
               onChange={(e) => set("website", e.target.value)}
             />
+          </Field>
+          <Field id="whatsapp_number" label="WhatsApp number (shown on posts)">
+            <Input
+              id="whatsapp_number"
+              maxLength={20}
+              inputMode="tel"
+              placeholder="+91 98765 43210"
+              value={form.whatsapp_number}
+              onChange={(e) => set("whatsapp_number", e.target.value)}
+            />
+          </Field>
+          <Field id="voice_style" label="Voice-over voice">
+            <select
+              id="voice_style"
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={form.voice_style}
+              onChange={(e) => set("voice_style", e.target.value)}
+            >
+              {VOICE_STYLES.map((v) => (
+                <option key={v.value} value={v.value}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
           </Field>
           <Field id="business_name" label="Business name *">
             <Input

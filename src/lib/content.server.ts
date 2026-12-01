@@ -1,6 +1,8 @@
 export interface BrandRow {
   business_name: string;
   website: string;
+  /** Contact number for customers (WhatsApp). Shown on posters and used as the call to action. */
+  whatsapp_number?: string | null;
   description: string;
   products_services: string;
   icp: string;
@@ -319,6 +321,7 @@ export function brandContext(brand: BrandRow): string {
   return `=== BRAND PROFILE (the ONLY source of truth) ===
 Business name: ${brand.business_name || "Unnamed business"}
 Website: ${brand.website || "n/a"}
+WhatsApp / contact number (use as the call to action in captions, exactly as written): ${brand.whatsapp_number || "n/a"}
 What the business does: ${brand.description || "n/a"}
 Products & services (write about THESE, by name): ${brand.products_services || "n/a"}
 Ideal customer profile (write FOR these people): ${brand.icp || "n/a"}
@@ -929,6 +932,7 @@ export function imagePromptFor(
     who,
     `Scene idea: ${item.title}. ${item.summary}`,
     `Mood and colour: ${brand?.tone || "professional, warm, modern"}; clean composition with one clear focal subject.`,
+    "Composition for text overlay: the whole subject (a person, a character, a product) sits in the middle of the frame, fully visible with margin around it, never cropped. Keep the top fifth and the bottom quarter plain and uncluttered, because a headline and a button are placed there.",
     withText
       ? `Include ONE short headline overlay in clean modern bold sans-serif, spelled exactly: "${headline}". Place it in a clear area with good contrast. No other text, numbers or logos.`
       : NO_TEXT_IMAGE,

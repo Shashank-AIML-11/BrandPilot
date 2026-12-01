@@ -47,6 +47,7 @@ async function explainerInputFor(
     colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
     logoUrl,
     language,
+    voiceStyle: String(brand?.["voice_style"] ?? ""),
     photoPrompt: imagePromptFor(
       { type: item.type, title: item.title, summary: item.summary ?? "", image_prompt: "" },
       brand as never,
@@ -142,10 +143,11 @@ async function designPoster(
     const designed = await composePoster({
       photo,
       template,
-      copy: posterCopyFor(item, { website: String(brand?.["website"] ?? "") }),
+      copy: posterCopyFor(item, { website: String(brand?.["website"] ?? ""), whatsapp: String(brand?.["whatsapp_number"] ?? "") }),
       brand: {
         name: String(brand?.["business_name"] ?? ""),
         website: String(brand?.["website"] ?? ""),
+        whatsapp: String(brand?.["whatsapp_number"] ?? ""),
         logo,
         colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
       },

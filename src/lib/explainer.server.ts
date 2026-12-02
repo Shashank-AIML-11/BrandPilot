@@ -368,7 +368,7 @@ async function clipFits(brand: unknown, idea: string, tags: string): Promise<boo
     const { chatJSON } = await import("@/lib/ai.server");
     const { brandContext } = await import("@/lib/content.server");
     const out = await chatJSON<{ fits?: boolean }>(
-      "You check stock footage for a brand's social video. Answer fits=true only if a clip with these tags would clearly look right for THIS business and this scene: it shows what the business really sells, does or serves, or a setting its customers are really in. Animals, scenery, generic lifestyle or office shots that have nothing to do with the business are fits=false. A software, service or marketing business is almost never shown by a stock clip of people, pets or places: answer false unless the tags name its actual domain.",
+      "You check stock footage for a brand's social video. Answer fits=true only if a clip with these tags would clearly look right for THIS business and this scene: it shows what the business really sells, does or serves, or a setting its customers are really in. Animals, scenery, generic lifestyle or office shots that have nothing to do with the business are fits=false. For a software, service or marketing business, a clip fits when it shows the people it helps in a real working moment that matches the scene idea (a small-business owner at a laptop or phone, a shop or cafe counter, a team planning at a desk, someone finishing work calmly). Animals, scenery, landmarks, children, medical or industrial shots and anything unrelated to running a small business are fits=false.",
       `${brandContext(brand as never)}\nScene idea: ${idea}\nClip tags: ${tags || "(none)"}\nDoes it fit?`,
       { type: "object", properties: { fits: { type: "boolean" } }, required: ["fits"], additionalProperties: false } as never,
     );
@@ -395,7 +395,11 @@ export async function prepareScenes(
   );
   // A software brand has nothing filmable: stock footage of strangers in corridors says nothing about it, so its
   // videos show the product through screens, steps and numbers instead.
-  const maxBroll = softwareBrand ? 0 : Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_BROLL"] ?? "3", 10) || 0);
+  // Footage of the PEOPLE a software brand helps (owners at a laptop, a cafe counter) still makes a reel feel real,
+  // so software brands get a smaller footage allowance instead of none (EXPLAINER_SOFTWARE_BROLL, default 3).
+  const maxBroll = softwareBrand
+    ? Math.max(0, Number.parseInt(process.env["EXPLAINER_SOFTWARE_BROLL"] ?? "3", 10) || 0)
+    : Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_BROLL"] ?? "3", 10) || 0);
   const budget = wordBudget();
   const recent = await recentHooks(admin, input);
   const direction = await styleDirection(admin, input);
@@ -443,7 +447,8 @@ For every scene return ALL of these fields (use "" or [] when a field is not use
 - "a" / "b": short points for compare layouts
 - "img": a concrete picture or stock-clip idea ONLY for photo_hero, split_photo, illustration or broll; otherwise ""
 
-Use at most ${maxImages} picture layouts. Use between ${maxBroll > 0 ? 1 : 0} and ${maxBroll} "broll" (stock video) layouts: at least one scene must be "broll" when the brand can be shown through real life. Choose "broll" for scenes where real life, people at work, shops, customers or results make the brand's positioning message feel real, and give "img" as a concrete, filmable stock-footage search of 2 to 4 plain words that describe what the camera sees. It must contain at least one word that names THIS brand's own product, material or craft (brass, diya, pottery, saree, coffee, dental) plus what the camera sees, and show its own products, craft, customers or setting (for a brass handicraft store: "brass diya lamp", "artisan hands metalwork", "festival lamps lit"; for a cafe: "barista pouring coffee"; for a clinic: "doctor patient consultation"), never a generic office, family or lifestyle scene that has nothing to do with what the brand sells. Never use the headline, abstract ideas, landmarks, places or temples, a person's name or a brand. Do not add contact details that are not in the brand information.
+Use at most ${maxImages} picture layouts. Use between ${maxBroll > 0 ? 1 : 0} and ${maxBroll} "broll" (stock video) layouts: at least one scene must be "broll" when the brand can be shown through real life. Choose "broll" for scenes where real life, people at work, shops, customers or results make the brand's positioning message feel real, and give "img" as a concrete, filmable stock-footage search of 2 to 4 plain words that describe what the camera sees. It must contain at least one word that names THIS brand's own product, material or craft (brass, diya, pottery, saree, coffee, dental) plus what the camera sees, and show its own products, craft, customers or setting (for a brass handicraft store: "brass diya lamp", "artisan hands metalwork", "festival lamps lit"; for a cafe: "barista pouring coffee"; for a clinic: "doctor patient consultation"), never a generic office, family or lifestyle scene that has nothing to do with what the brand sells. Never use the headline, abstract ideas, landmarks, places or temples, a person's name or a brand. Do not add contact details that are not in the brand information.${softwareBrand ? `
+This brand is software, so its footage shows the PEOPLE it helps, never the product itself: a small-business owner at a laptop, a cafe or shop owner checking a phone, a team planning at a desk, a founder finishing work early and relaxing. For software, "img" is 2 to 4 plain words for that (for example "shop owner laptop", "cafe owner phone", "team planning desk"); the rule about naming the brand's own product does not apply. Use footage for the hook or problem scene and for the payoff scene, and use product, list and number layouts for the middle.` : ""}
 Return JSON: {"scenes":[...]}`,
       SCENE_SCHEMA as unknown as Record<string, unknown>,
     );

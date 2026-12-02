@@ -1,3 +1,5 @@
+import { encodeItemId, trackedLink } from "@/lib/tracked-links";
+
 /** Makes sure every caption carries the brand's website and WhatsApp links (both are tappable on most platforms). Pure helpers. */
 export function websiteUrl(website: string | null | undefined): string {
   const raw = String(website ?? "").trim();
@@ -20,13 +22,31 @@ function hostOf(url: string): string {
 export interface Contact {
   website?: string | null | undefined;
   whatsapp?: string | null | undefined;
+  /** When set, the links in the caption go through LOVIZA's tap counter (/r/<code>) for this content item. */
+  track?: { base: string; itemId: string; site?: boolean } | undefined;
+}
+
+/** Removes the contact lines a caption already carries (plain or tracked), so they can be replaced by tracked ones. */
+export function stripContactLines(caption: string): string {
+  return caption
+    .split("\n")
+    .filter((l) => !/^\s*(🌐\s|💬\s*WhatsApp:)/.test(l))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /** Appends the website and WhatsApp links (each on its own line) unless the caption already has them. X keeps to 280 characters. */
 export function withContact(caption: unknown, contact: Contact, type?: string): string {
-  const text = String(caption ?? "").trim();
-  const site = websiteUrl(contact.website);
-  const wa = whatsappLink(contact.whatsapp);
+  let text = String(caption ?? "").trim();
+  const tr = contact.track && encodeItemId(contact.track.itemId) ? contact.track : null;
+  if (tr) text = stripContactLines(text);
+  let site = websiteUrl(contact.website);
+  let wa = whatsappLink(contact.whatsapp);
+  if (tr) {
+    if (site && tr.site !== false) site = trackedLink(tr.base, tr.itemId, "site");
+    if (wa) wa = trackedLink(tr.base, tr.itemId, "whatsapp");
+  }
   const lower = text.toLowerCase();
   const lines: string[] = [];
   if (site && !lower.includes(hostOf(site))) lines.push(`🌐 ${site}`);

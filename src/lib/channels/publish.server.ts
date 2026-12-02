@@ -54,7 +54,20 @@ export async function publishItemToChannels(
       }
     }
     const br = brandRow as { website?: string | null; whatsapp_number?: string | null } | null;
-    if (br) item.caption = withContact(item.caption, { website: br.website, whatsapp: br.whatsapp_number }, item.type);
+    // Links go through the tap counter (/r/<code>) so LOVIZA can learn which posts bring visits and WhatsApp enquiries.
+    const tracked = (process.env["TRACKED_LINKS"] ?? "on").trim().toLowerCase() !== "off" && Boolean(item.id);
+    const base = (process.env["PUBLIC_APP_URL"] ?? "https://app.loviza.click").replace(/\/$/, "");
+    if (br) {
+      item.caption = withContact(
+        item.caption,
+        {
+          website: br.website,
+          whatsapp: br.whatsapp_number,
+          ...(tracked ? { track: { base, itemId: String(item.id), site: (process.env["TRACK_WEBSITE_CLICKS"] ?? "on").trim().toLowerCase() !== "off" } } : {}),
+        },
+        item.type,
+      );
+    }
   } catch {
     /* posting continues without the extra lines */
   }

@@ -41,6 +41,10 @@ function addDays(date: Date, days: number) {
 }
 
 export interface Row {
+  id?: string;
+  /** Real taps on the post's tracked website / WhatsApp links (from link_clicks). */
+  site_clicks?: number;
+  wa_taps?: number;
   user_id: string;
   brand_id: string | null;
   scheduled_date: string;
@@ -58,8 +62,36 @@ export interface Row {
   style_meta?: { pillar?: string; hook?: string; template?: string } | null;
 }
 
-function score(r: Row) {
-  return (r.impressions ?? 0) + (r.clicks ?? 0) * 5 + (r.engagements ?? 0) * 3;
+/** Customers matter more than reach: a WhatsApp tap (an enquiry) is worth far more than a like or a view. */
+const SITE_VISIT_WEIGHT = 8;
+const WHATSAPP_TAP_WEIGHT = 25;
+export function score(r: Row) {
+  return (r.impressions ?? 0) + (r.clicks ?? 0) * 5 + (r.engagements ?? 0) * 3 + (r.site_clicks ?? 0) * SITE_VISIT_WEIGHT + (r.wa_taps ?? 0) * WHATSAPP_TAP_WEIGHT;
+}
+
+/** Adds the real tracked-link taps (website visits and WhatsApp enquiries) to each post. */
+export async function attachOutcomes<T extends Row>(admin: AdminClient, rows: T[]): Promise<T[]> {
+  const ids = rows.map((r) => r.id).filter((x): x is string => Boolean(x));
+  if (!ids.length) return rows;
+  const site = new Map<string, number>();
+  const wa = new Map<string, number>();
+  try {
+    for (let i = 0; i < ids.length; i += 150) {
+      const { data, error } = await (admin as unknown as import("@supabase/supabase-js").SupabaseClient)
+        .from("link_clicks")
+        .select("item_id, kind")
+        .in("item_id", ids.slice(i, i + 150));
+      if (error) throw error;
+      for (const c of (data ?? []) as Array<{ item_id: string; kind: string }>) {
+        const m = c.kind === "whatsapp" ? wa : site;
+        m.set(c.item_id, (m.get(c.item_id) ?? 0) + 1);
+      }
+    }
+  } catch (error) {
+    console.error("[strategy] could not read link taps", error);
+    return rows;
+  }
+  return rows.map((r) => ({ ...r, site_clicks: site.get(r.id ?? "") ?? 0, wa_taps: wa.get(r.id ?? "") ?? 0 }));
 }
 
 /**
@@ -134,8 +166,8 @@ async function strategyJSON(system: string, prompt: string) {
   }
 }
 
-type Totals = { pieces: number; impressions: number; clicks: number; engagements: number };
-const emptyTotals = (): Totals => ({ pieces: 0, impressions: 0, clicks: 0, engagements: 0 });
+type Totals = { pieces: number; impressions: number; clicks: number; engagements: number; site_visits: number; whatsapp_taps: number };
+const emptyTotals = (): Totals => ({ pieces: 0, impressions: 0, clicks: 0, engagements: 0, site_visits: 0, whatsapp_taps: 0 });
 
 /** Engagement rate (engagements per impression) as a fraction, 4 decimals. */
 const rateOf = (t: Pick<Totals, "impressions" | "engagements">) => (t.impressions ? +(t.engagements / t.impressions).toFixed(4) : 0);
@@ -147,6 +179,8 @@ export function summarise(rows: Row[]) {
       impressions: a.impressions + (r.impressions ?? 0),
       clicks: a.clicks + (r.clicks ?? 0),
       engagements: a.engagements + (r.engagements ?? 0),
+      site_visits: a.site_visits + (r.site_clicks ?? 0),
+      whatsapp_taps: a.whatsapp_taps + (r.wa_taps ?? 0),
     }),
     emptyTotals(),
   );
@@ -160,6 +194,8 @@ export function summarise(rows: Row[]) {
         t.impressions += r.impressions ?? 0;
         t.clicks += r.clicks ?? 0;
         t.engagements += r.engagements ?? 0;
+        t.site_visits += r.site_clicks ?? 0;
+        t.whatsapp_taps += r.wa_taps ?? 0;
       }),
     );
     // add the rate and the per-piece reach so the model compares like with like
@@ -186,6 +222,8 @@ export function summarise(rows: Row[]) {
     impressions: r.impressions ?? 0,
     clicks: r.clicks ?? 0,
     engagements: r.engagements ?? 0,
+    site_visits: r.site_clicks ?? 0,
+    whatsapp_taps: r.wa_taps ?? 0,
   });
 
   return {
@@ -209,7 +247,7 @@ export function trendOf(current: Row[], previous: Row[]) {
   const prev = measuredRows(previous);
   if (!prev.length) return null;
   const sum = (rows: Row[]): Totals =>
-    rows.reduce((a, r) => ({ pieces: a.pieces + 1, impressions: a.impressions + (r.impressions ?? 0), clicks: a.clicks + (r.clicks ?? 0), engagements: a.engagements + (r.engagements ?? 0) }), emptyTotals());
+    rows.reduce((a, r) => ({ ...a, pieces: a.pieces + 1, impressions: a.impressions + (r.impressions ?? 0), clicks: a.clicks + (r.clicks ?? 0), engagements: a.engagements + (r.engagements ?? 0) }), emptyTotals());
   const now = sum(measuredRows(current));
   const before = sum(prev);
   const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null);
@@ -376,7 +414,16 @@ export async function latestStrategy(
     .order("week_start", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return (data as StrategyDirective | null) ?? null;
+  if (data) return data as StrategyDirective;
+  // No strategy yet (a new brand): the first-30-days plan, so the Brain learns quickly what brings customers.
+  if (!brandId) return null;
+  try {
+    const { startupDirective } = await import("@/lib/industry-learning.server");
+    return (await startupDirective(admin as never, brandId)) as StrategyDirective;
+  } catch (error) {
+    console.error("[strategy] start-up plan unavailable", error);
+    return null;
+  }
 }
 
 /**
@@ -406,7 +453,7 @@ export async function learnForBrand(
   const { data } = await admin
     .from("content_items")
     .select(
-      "user_id, brand_id, scheduled_date, scheduled_time, type, title, caption, body, status, platforms, impressions, clicks, engagements, metrics_updated_at, style_meta",
+      "id, user_id, brand_id, scheduled_date, scheduled_time, type, title, caption, body, status, platforms, impressions, clicks, engagements, metrics_updated_at, style_meta",
     )
     .eq("user_id", userId)
     .eq("brand_id", brandId)
@@ -414,7 +461,7 @@ export async function learnForBrand(
     .gte("scheduled_date", from)
     .lte("scheduled_date", to);
   type R = Row & { caption: string | null; body: string | null };
-  const rows = measuredRows((data ?? []) as unknown as R[]);
+  const rows = await attachOutcomes(admin, measuredRows((data ?? []) as unknown as R[]));
   const signal = assessSignal(rows);
   if (!signal.enough) {
     // Too little real data to change strategy on: keep the previous strategy.
@@ -461,6 +508,8 @@ export async function learnForBrand(
 Measured performance of this brand's posted content from ${from} to ${to} (JSON):
 ${JSON.stringify({ ...metrics, ...hooks, ...(trend ? { trend_vs_previous_period: trend } : {}) })}${sampleNote(rows.length)}
 ${previous?.directives ? `\nThe previous strategy told the generator: ${previous.directives}\nSay whether it worked and what to change.` : ""}
+
+The brand's real goal is CUSTOMERS and SALES, not applause. "whatsapp_taps" (people who tapped the WhatsApp link, i.e. enquiries) and "site_visits" (taps on the website link) are the outcomes that matter most; rank formats, hooks, pillars, channels and posting times by those first, and by reach and engagement second. Say plainly which post types brought enquiries and which only brought views. If no taps were recorded yet, say so and treat reach and engagement as the weaker signal.
 
 Analyse reach (impressions), clicks and engagement. Use by_pillar, by_hook and by_template to say which content pillars, hook styles and poster templates won or lost, and use trend_vs_previous_period (when present) to say whether reach and engagement are rising or falling. If brand knowledge is given above, keep the brief aligned with the brand's own strategy documents and priorities, and position against the competitor notes without ever naming them. Decide how the NEXT 7 days of content must change to grow this brand's reach and virality.
 

@@ -13,6 +13,10 @@
       "schedule": "*/30 * * * *"
     },
     {
+      "path": "/api/public/hooks/brand-strength",
+      "schedule": "45 20 * * *"
+    },
+    {
       "path": "/api/public/hooks/plan-renewals",
       "schedule": "30 2 * * *"
     },

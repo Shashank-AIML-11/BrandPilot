@@ -22,6 +22,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedBrandManagementRouteImport } from './routes/_authenticated/brand-management'
 import { Route as AuthenticatedBrandProfileRouteImport } from './routes/_authenticated/brand-profile'
+import { Route as AuthenticatedBrandStrengthRouteImport } from './routes/_authenticated/brand-strength'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedCampaignCalendarRouteImport } from './routes/_authenticated/campaign-calendar'
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
@@ -33,10 +34,12 @@ import { Route as AuthenticatedReferralsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedRenewRouteImport } from './routes/_authenticated/renew'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiPublicBlogBrandIdRouteImport } from './routes/api/public/blog/$brandId'
 import { Route as ApiPublicHooksAffiliatePayoutsRouteImport } from './routes/api/public/hooks/affiliate-payouts'
+import { Route as ApiPublicHooksBrandStrengthRouteImport } from './routes/api/public/hooks/brand-strength'
 import { Route as ApiPublicHooksPlanRenewalsRouteImport } from './routes/api/public/hooks/plan-renewals'
 import { Route as ApiPublicHooksProcessVideoQueueRouteImport } from './routes/api/public/hooks/process-video-queue'
 import { Route as ApiPublicOauthChannelRouteImport } from './routes/api/public/oauth/$channel'
@@ -111,6 +114,12 @@ const AuthenticatedBrandProfileRoute =
     path: '/brand-profile',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBrandStrengthRoute =
+  AuthenticatedBrandStrengthRouteImport.update({
+    id: '/brand-strength',
+    path: '/brand-strength',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -168,6 +177,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/callback',
   getParentRoute: () => AuthRoute,
 } as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -188,6 +202,12 @@ const ApiPublicHooksAffiliatePayoutsRoute =
   ApiPublicHooksAffiliatePayoutsRouteImport.update({
     id: '/api/public/hooks/affiliate-payouts',
     path: '/api/public/hooks/affiliate-payouts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksBrandStrengthRoute =
+  ApiPublicHooksBrandStrengthRouteImport.update({
+    id: '/api/public/hooks/brand-strength',
+    path: '/api/public/hooks/brand-strength',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksPlanRenewalsRoute =
@@ -233,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/brand-management': typeof AuthenticatedBrandManagementRoute
   '/brand-profile': typeof AuthenticatedBrandProfileRoute
+  '/brand-strength': typeof AuthenticatedBrandStrengthRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/campaign-calendar': typeof AuthenticatedCampaignCalendarRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
@@ -244,10 +265,12 @@ export interface FileRoutesByFullPath {
   '/renew': typeof AuthenticatedRenewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/r/$code': typeof RCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
   '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
+  '/api/public/hooks/brand-strength': typeof ApiPublicHooksBrandStrengthRoute
   '/api/public/hooks/plan-renewals': typeof ApiPublicHooksPlanRenewalsRoute
   '/api/public/hooks/process-video-queue': typeof ApiPublicHooksProcessVideoQueueRoute
   '/api/public/oauth/$channel': typeof ApiPublicOauthChannelRoute
@@ -267,6 +290,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/brand-management': typeof AuthenticatedBrandManagementRoute
   '/brand-profile': typeof AuthenticatedBrandProfileRoute
+  '/brand-strength': typeof AuthenticatedBrandStrengthRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/campaign-calendar': typeof AuthenticatedCampaignCalendarRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
@@ -278,10 +302,12 @@ export interface FileRoutesByTo {
   '/renew': typeof AuthenticatedRenewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/r/$code': typeof RCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
   '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
+  '/api/public/hooks/brand-strength': typeof ApiPublicHooksBrandStrengthRoute
   '/api/public/hooks/plan-renewals': typeof ApiPublicHooksPlanRenewalsRoute
   '/api/public/hooks/process-video-queue': typeof ApiPublicHooksProcessVideoQueueRoute
   '/api/public/oauth/$channel': typeof ApiPublicOauthChannelRoute
@@ -303,6 +329,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/brand-management': typeof AuthenticatedBrandManagementRoute
   '/_authenticated/brand-profile': typeof AuthenticatedBrandProfileRoute
+  '/_authenticated/brand-strength': typeof AuthenticatedBrandStrengthRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/campaign-calendar': typeof AuthenticatedCampaignCalendarRoute
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
@@ -314,10 +341,12 @@ export interface FileRoutesById {
   '/_authenticated/renew': typeof AuthenticatedRenewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/r/$code': typeof RCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
   '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
+  '/api/public/hooks/brand-strength': typeof ApiPublicHooksBrandStrengthRoute
   '/api/public/hooks/plan-renewals': typeof ApiPublicHooksPlanRenewalsRoute
   '/api/public/hooks/process-video-queue': typeof ApiPublicHooksProcessVideoQueueRoute
   '/api/public/oauth/$channel': typeof ApiPublicOauthChannelRoute
@@ -339,6 +368,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/brand-management'
     | '/brand-profile'
+    | '/brand-strength'
     | '/calendar'
     | '/campaign-calendar'
     | '/checkout'
@@ -350,10 +380,12 @@ export interface FileRouteTypes {
     | '/renew'
     | '/settings'
     | '/auth/callback'
+    | '/r/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/blog/$brandId'
     | '/api/public/hooks/affiliate-payouts'
+    | '/api/public/hooks/brand-strength'
     | '/api/public/hooks/plan-renewals'
     | '/api/public/hooks/process-video-queue'
     | '/api/public/oauth/$channel'
@@ -373,6 +405,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/brand-management'
     | '/brand-profile'
+    | '/brand-strength'
     | '/calendar'
     | '/campaign-calendar'
     | '/checkout'
@@ -384,10 +417,12 @@ export interface FileRouteTypes {
     | '/renew'
     | '/settings'
     | '/auth/callback'
+    | '/r/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/blog/$brandId'
     | '/api/public/hooks/affiliate-payouts'
+    | '/api/public/hooks/brand-strength'
     | '/api/public/hooks/plan-renewals'
     | '/api/public/hooks/process-video-queue'
     | '/api/public/oauth/$channel'
@@ -408,6 +443,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics'
     | '/_authenticated/brand-management'
     | '/_authenticated/brand-profile'
+    | '/_authenticated/brand-strength'
     | '/_authenticated/calendar'
     | '/_authenticated/campaign-calendar'
     | '/_authenticated/checkout'
@@ -419,10 +455,12 @@ export interface FileRouteTypes {
     | '/_authenticated/renew'
     | '/_authenticated/settings'
     | '/auth/callback'
+    | '/r/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/api/public/blog/$brandId'
     | '/api/public/hooks/affiliate-payouts'
+    | '/api/public/hooks/brand-strength'
     | '/api/public/hooks/plan-renewals'
     | '/api/public/hooks/process-video-queue'
     | '/api/public/oauth/$channel'
@@ -439,10 +477,12 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  RCodeRoute: typeof RCodeRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicBlogBrandIdRoute: typeof ApiPublicBlogBrandIdRoute
   ApiPublicHooksAffiliatePayoutsRoute: typeof ApiPublicHooksAffiliatePayoutsRoute
+  ApiPublicHooksBrandStrengthRoute: typeof ApiPublicHooksBrandStrengthRoute
   ApiPublicHooksPlanRenewalsRoute: typeof ApiPublicHooksPlanRenewalsRoute
   ApiPublicHooksProcessVideoQueueRoute: typeof ApiPublicHooksProcessVideoQueueRoute
   ApiPublicOauthChannelRoute: typeof ApiPublicOauthChannelRoute
@@ -543,6 +583,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBrandProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/brand-strength': {
+      id: '/_authenticated/brand-strength'
+      path: '/brand-strength'
+      fullPath: '/brand-strength'
+      preLoaderRoute: typeof AuthenticatedBrandStrengthRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/calendar': {
       id: '/_authenticated/calendar'
       path: '/calendar'
@@ -620,6 +667,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -646,6 +700,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/affiliate-payouts'
       fullPath: '/api/public/hooks/affiliate-payouts'
       preLoaderRoute: typeof ApiPublicHooksAffiliatePayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/brand-strength': {
+      id: '/api/public/hooks/brand-strength'
+      path: '/api/public/hooks/brand-strength'
+      fullPath: '/api/public/hooks/brand-strength'
+      preLoaderRoute: typeof ApiPublicHooksBrandStrengthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/plan-renewals': {
@@ -692,6 +753,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedBrandManagementRoute: typeof AuthenticatedBrandManagementRoute
   AuthenticatedBrandProfileRoute: typeof AuthenticatedBrandProfileRoute
+  AuthenticatedBrandStrengthRoute: typeof AuthenticatedBrandStrengthRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedCampaignCalendarRoute: typeof AuthenticatedCampaignCalendarRoute
   AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
@@ -710,6 +772,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedBrandManagementRoute: AuthenticatedBrandManagementRoute,
   AuthenticatedBrandProfileRoute: AuthenticatedBrandProfileRoute,
+  AuthenticatedBrandStrengthRoute: AuthenticatedBrandStrengthRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedCampaignCalendarRoute: AuthenticatedCampaignCalendarRoute,
   AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
@@ -745,10 +808,12 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  RCodeRoute: RCodeRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicBlogBrandIdRoute: ApiPublicBlogBrandIdRoute,
   ApiPublicHooksAffiliatePayoutsRoute: ApiPublicHooksAffiliatePayoutsRoute,
+  ApiPublicHooksBrandStrengthRoute: ApiPublicHooksBrandStrengthRoute,
   ApiPublicHooksPlanRenewalsRoute: ApiPublicHooksPlanRenewalsRoute,
   ApiPublicHooksProcessVideoQueueRoute: ApiPublicHooksProcessVideoQueueRoute,
   ApiPublicOauthChannelRoute: ApiPublicOauthChannelRoute,

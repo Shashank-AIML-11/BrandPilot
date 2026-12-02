@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   CalendarDays,
   BarChart3,
+  Gauge,
   Building2,
   LibraryBig,
   ShieldCheck,
@@ -104,6 +105,7 @@ const nav = [
   { to: "/calendar", label: "Content Calendar", icon: CalendarDays },
   { to: "/content-library", label: "Content Library", icon: LibraryBig },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/brand-strength", label: "Brand Strength", icon: Gauge },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

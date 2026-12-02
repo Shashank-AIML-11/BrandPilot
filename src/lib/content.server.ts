@@ -413,6 +413,14 @@ export interface StrategyDirective {
 
 export function strategyContext(strategy?: StrategyDirective | null): string {
   if (!strategy || !(strategy.directives || strategy.insights)) return "";
+  if (strategy.week_start === "startup") {
+    return `
+
+=== START-UP PLAN FOR A NEW BRAND ===
+${strategy.insights}
+${strategy.directives}
+`;
+  }
   return `
 
 === LAST WEEK'S PERFORMANCE LEARNINGS (${strategy.week_start} to ${strategy.week_end}) ===

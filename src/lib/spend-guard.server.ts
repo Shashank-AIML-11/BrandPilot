@@ -11,10 +11,26 @@
  * If the database cannot be read, the call is allowed (and the problem logged) so a missing table
  * never stops content generation.
  */
-export type SpendKind = "fal_image" | "shotstack_render" | "pixabay_call" | "pexels_call" | "brand_scan" | "brand_read" | "heygen_render";
+export type SpendKind = "fal_image" | "fal_video" | "shotstack_render" | "pixabay_call" | "pexels_call" | "brand_scan" | "brand_read" | "heygen_render" | "llm_call";
+
+/** Who the current work is for, so each paid call is charged to a brand. Set once per job; follows the async chain. */
+type SpendCtx = { brandId: string | null; userId: string | null };
+let als: import("node:async_hooks").AsyncLocalStorage<SpendCtx> | null = null;
+async function store() {
+  if (!als) {
+    try { als = new (await import("node:async_hooks")).AsyncLocalStorage<SpendCtx>(); } catch { als = null; }
+  }
+  return als;
+}
+export async function setSpendContext(brandId: string | null | undefined, userId: string | null | undefined): Promise<void> {
+  const a = await store();
+  a?.enterWith({ brandId: brandId ?? null, userId: userId ?? null });
+}
 
 const RULES: Record<SpendKind, { env: string; fallback: number; label: string }> = {
   fal_image: { env: "FAL_DAILY_IMAGE_CAP", fallback: 24, label: "image" },
+  fal_video: { env: "FAL_DAILY_VIDEO_CAP", fallback: 4, label: "AI video clip" },
+  llm_call: { env: "LLM_DAILY_CALL_CAP", fallback: 100000, label: "text AI call" },
   shotstack_render: { env: "SHOTSTACK_DAILY_RENDER_CAP", fallback: 6, label: "video render" },
   pixabay_call: { env: "PIXABAY_DAILY_CALL_CAP", fallback: 80, label: "stock search" },
   pexels_call: { env: "PEXELS_DAILY_CALL_CAP", fallback: 150, label: "stock search" },
@@ -57,9 +73,19 @@ export async function spendGuard(kind: SpendKind): Promise<void> {
   }
 }
 
-export async function recordSpend(kind: SpendKind): Promise<void> {
+export async function recordSpend(kind: SpendKind, opts: { units?: number; costUsd?: number; meta?: string } = {}): Promise<void> {
   try {
-    await (await admin()).from("ai_usage").insert({ kind });
+    const { costOf } = await import("@/lib/api-costs");
+    const ctx = (await store())?.getStore();
+    const cost = opts.costUsd ?? costOf(kind, opts.units);
+    await (await admin()).from("ai_usage").insert({
+      kind,
+      brand_id: ctx?.brandId ?? null,
+      user_id: ctx?.userId ?? null,
+      units: opts.units ?? null,
+      cost_usd: Math.round(cost * 100000) / 100000,
+      meta: opts.meta?.slice(0, 120) ?? null,
+    });
   } catch (error) {
     console.error("[spend-guard] could not record usage", error);
   }

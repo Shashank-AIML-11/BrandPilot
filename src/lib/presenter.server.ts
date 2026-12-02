@@ -145,7 +145,7 @@ export async function submitPresenter(plan: PresenterPlan, colors?: { secondary?
   if (!res.ok) throw new Error(`HeyGen request failed [${res.status}]: ${text.slice(0, 400)}`);
   const id = (JSON.parse(text) as { data?: { video_id?: string } }).data?.video_id;
   if (!id) throw new Error("HeyGen did not return a video id.");
-  await recordSpend("heygen_render");
+  await recordSpend("heygen_render", { units: Math.max(5, Math.round(plan.script.split(/\s+/).length / 2.5)), meta: engine });
   return id;
 }
 
@@ -294,6 +294,6 @@ export async function submitPresenterCompose(input: ComposeInput): Promise<strin
   if (!res.ok) throw new Error(`Shotstack render request failed [${res.status}]: ${text.slice(0, 400)}`);
   const id = (JSON.parse(text) as { response?: { id?: string } }).response?.id;
   if (!id) throw new Error("Shotstack did not return a render id.");
-  await recordSpend("shotstack_render");
+  await recordSpend("shotstack_render", { units: Number(process.env["SHOTSTACK_EST_SECONDS"]) || 15, meta: "presenter" });
   return id;
 }

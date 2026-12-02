@@ -109,6 +109,7 @@ export const generateWeek = createServerFn({
     // Both fail soft, so generation works exactly as before if they are unavailable.
     const { ensurePlaybook, playbookContext } = await import("@/lib/playbook.server");
     const { planVariety, varietyContext, slotsFromQuotas } = await import("@/lib/variety.server");
+    await (await import("@/lib/spend-guard.server")).setSpendContext((brand as { id?: string | null }).id ?? null, context.userId);
     const playbook = await ensurePlaybook(supabaseAdmin, brand as never);
     const brainTypes = helpers.activeTypesForBatch(data.dates, quotaSchedule);
     const brainSlots = slotsFromQuotas(data.dates, quotaSchedule, brainTypes);

@@ -641,6 +641,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
           if (claimError) throw new Error(claimError.message);
           if (!claimed || claimed.length === 0) continue;
 
+          await (await import("@/lib/spend-guard.server")).setSpendContext(item.brand_id, item.user_id);
           const brand = await loadBrand(admin, item.user_id, item.brand_id);
           let job;
           // Presenter reel (HeyGen): used when switched on. Any problem falls through to the standard reel below.

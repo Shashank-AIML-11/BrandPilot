@@ -113,6 +113,7 @@ function valid(p: Partial<GrowthPlan> | null | undefined): p is GrowthPlan {
 export async function ensureGrowthPlan(admin: Admin, brand: BrandLike): Promise<{ plan: GrowthPlan; assessment: Assessment; builtOn: string } | null> {
   try {
     if (!brand?.id || !brand.business_name) return null;
+    await (await import("@/lib/spend-guard.server")).setSpendContext(brand.id, (brand as { user_id?: string | null }).user_id ?? null);
     const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
     const { data: stored } = await admin.from("brand_growth_plans").select("plan, assessment, source_updated_at, built_on").eq("brand_id", brand.id).maybeSingle();
     const row = stored as { plan?: Partial<GrowthPlan>; assessment?: Assessment; source_updated_at?: string | null; built_on?: string } | null;

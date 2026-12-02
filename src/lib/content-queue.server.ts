@@ -112,6 +112,7 @@ async function runJob(admin: AdminClient, job: JobRow) {
 
   try {
     // The job belongs to one brand (a Scale-plan user can own several).
+    await (await import("@/lib/spend-guard.server")).setSpendContext(job.brand_id ?? null, job.user_id);
     const brand = await loadBrand(admin, job.user_id, job.brand_id);
 
     if (!brand || !brand.business_name) {

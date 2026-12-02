@@ -701,7 +701,7 @@ export async function submitExplainerRender(input: ExplainerInput): Promise<stri
   const json = JSON.parse(text) as { response?: { id?: string } };
   const id = json.response?.id;
   if (!id) throw new Error("Shotstack did not return a render id.");
-  await recordSpend("shotstack_render");
+  await recordSpend("shotstack_render", { units: Number(process.env["SHOTSTACK_EST_SECONDS"]) || 15, meta: "reel" });
   return id;
 }
 

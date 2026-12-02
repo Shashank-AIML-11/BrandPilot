@@ -206,7 +206,18 @@ async function chatJSONOnce<T>(
         content?: string;
       };
     }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
   };
+
+  // Charge this call to the brand being worked on (estimate from token counts; OpenRouter's own cost when it sends one).
+  void (async () => {
+    try {
+      const { recordSpend } = await import("@/lib/spend-guard.server");
+      const { llmCost } = await import("@/lib/api-costs");
+      const u = json.usage;
+      if (u) await recordSpend("llm_call", { costUsd: typeof u.cost === "number" ? u.cost : llmCost(u.prompt_tokens ?? 0, u.completion_tokens ?? 0), units: (u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0), meta: modelName });
+    } catch { /* cost tracking must never break a generation */ }
+  })();
 
   const content = json.choices?.[0]?.message?.content ?? "";
 
@@ -405,7 +416,7 @@ async function generateImageBytesFal(prompt: string, aspect: ImageAspect): Promi
     throw new Error(`fal.ai image generation failed [${res.status}]: ${text}`);
   }
 
-  await recordSpend("fal_image"); // fal has charged for this image now
+  await recordSpend("fal_image", { units: 1, meta: model }); // fal has charged for this image now
   const json = (await res.json()) as { images?: Array<{ url?: string }> };
   const imageUrl = json.images?.[0]?.url;
   if (!imageUrl) {
@@ -522,7 +533,13 @@ export async function createVideoJob(
   if ((process.env["VIDEO_PROVIDER"] ?? "").trim().toLowerCase() === "shotstack") {
     throw new Error("Video provider is Shotstack; fal video is disabled.");
   }
+  // fal AI video is the most expensive path here, so it only runs when FAL_VIDEO_ENABLED=true.
+  if ((process.env["FAL_VIDEO_ENABLED"] ?? "").trim().toLowerCase() !== "true") {
+    throw new Error("AI video clips are switched off (FAL_VIDEO_ENABLED). Reels are built with Shotstack.");
+  }
   const model = falVideoModel();
+  const { spendGuard, recordSpend } = await import("@/lib/spend-guard.server");
+  await spendGuard("fal_video");
   const res = await fetch(`https://queue.fal.run/${model}`, {
     method: "POST",
     headers: falHeaders(),
@@ -543,6 +560,7 @@ export async function createVideoJob(
   if (!json.request_id) {
     throw new Error("fal.ai did not return a request_id for the video job.");
   }
+  await recordSpend("fal_video", { units: options.durationSeconds ?? 6, meta: model });
   return { id: json.request_id, status: parseFalVideoStatus(json.status) };
 }
 

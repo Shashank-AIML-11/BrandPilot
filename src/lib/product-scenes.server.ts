@@ -76,7 +76,7 @@ async function editWithFal(imageUrl: string, scene: string, aspect: string): Pro
   let res = await call({ prompt, image_urls: [imageUrl], num_images: 1, aspect_ratio: aspect });
   if (res.status === 422) res = await call({ prompt, image_urls: [imageUrl], num_images: 1 }); // model without aspect_ratio
   if (!res.ok) throw new Error(`fal.ai image edit failed [${res.status}]: ${(await res.text().catch(() => "")).slice(0, 300)}`);
-  await recordSpend("fal_image");
+  await recordSpend("fal_image", { units: 1, meta: "edit" });
   const json = (await res.json()) as { images?: Array<{ url?: string }> };
   const url = json.images?.[0]?.url;
   if (!url) throw new Error("fal.ai did not return an edited image.");

@@ -654,3 +654,50 @@ export const getGrowthPlans = createServerFn({ method: "POST" })
     }
     return { brands: out };
   });
+
+/** What each brand has cost: this week (7 days), this month (30 days) and all time, split by provider. */
+export const getApiCosts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { costOf, PROVIDER } = await import("@/lib/api-costs");
+    type Row = { kind: string; brand_id: string | null; units: number | null; cost_usd: number | null; created_at: string };
+    const rows: Row[] = [];
+    for (let from = 0; from < 50000; from += 1000) {
+      const { data } = await supabaseAdmin.from("ai_usage" as never).select("kind, brand_id, units, cost_usd, created_at").order("created_at", { ascending: false }).range(from, from + 999);
+      const page = (data ?? []) as unknown as Row[];
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
+    const weekAgo = Date.now() - 7 * 86_400_000;
+    const monthAgo = Date.now() - 30 * 86_400_000;
+    type Acc = { week: number; month: number; all: number; calls: number; byProvider: Record<string, number> };
+    const blank = (): Acc => ({ week: 0, month: 0, all: 0, calls: 0, byProvider: {} });
+    const per = new Map<string, Acc>();
+    const total = blank();
+    const providers: Record<string, number> = {};
+    for (const r of rows) {
+      const cost = r.cost_usd ?? costOf(r.kind, r.units);
+      const t = Date.parse(r.created_at);
+      const provider = PROVIDER[r.kind as keyof typeof PROVIDER] ?? r.kind;
+      const key = r.brand_id ?? "none";
+      const a = per.get(key) ?? blank();
+      per.set(key, a);
+      for (const x of [a, total]) {
+        x.all += cost; x.calls += 1;
+        if (t >= monthAgo) x.month += cost;
+        if (t >= weekAgo) x.week += cost;
+        x.byProvider[provider] = (x.byProvider[provider] ?? 0) + cost;
+      }
+      providers[provider] = (providers[provider] ?? 0) + cost;
+    }
+    const ids = [...per.keys()].filter((k) => k !== "none");
+    const names = new Map<string, string>();
+    if (ids.length) {
+      const { data } = await supabaseAdmin.from("brand_profiles").select("id, business_name").in("id", ids);
+      for (const b of (data ?? []) as Array<{ id: string; business_name: string | null }>) names.set(b.id, b.business_name ?? "Unnamed");
+    }
+    const brands = [...per.entries()].map(([id, a]) => ({ id, name: id === "none" ? "Not linked to a brand (before tracking, or shared work)" : names.get(id) ?? "Deleted brand", ...a })).sort((x, y) => y.all - x.all);
+    return { brands, total, providers, since: rows.length ? rows[rows.length - 1]!.created_at : null };
+  });

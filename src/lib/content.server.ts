@@ -1,3 +1,4 @@
+import { engagementContext } from "@/lib/engagement-intel";
 export interface BrandRow {
   business_name: string;
   website: string;
@@ -675,7 +676,7 @@ export function weekPrompt(
     "\n",
   );
 
-  return `${brandContext(brand)}${brainContext}${strategyContext(strategy)}
+  return `${brandContext(brand)}${brainContext}${strategyContext(strategy)}${engagementContext(typePool)}
 
 
 Create content only for these requested quantities. Do not add any extra pieces:
@@ -691,7 +692,7 @@ Each type's piece object must include exactly the fields listed for it above —
 Rules:
 - Focus keywords: every title+caption must contain at least one focus keyword phrase exactly as written in the profile (no hashtag-only use), in the first two sentences where it fits.
 - Money, percentages, durations and weights (₹, %, kg, minutes, days...) may only be used if the exact figure is in the brand information. Otherwise do not give a figure at all.
-- Offers: when a post mentions an offer, copy the wording from "Current offers" exactly (every part, such as "for new patients" or "and X-ray"). Never paraphrase, shorten, extend or invent an offer, discount, free item or deadline.
+- Offers: when a post mentions an offer, keep every fact of it exactly as in "Current offers": every number, price, quantity, inclusion and condition (such as "for new patients" or "and X-ray"). You may word it naturally, but never drop, change or extend any of these, and never invent a discount, free item, event, live session, deadline or statistic.
 - Titles reference the brand's actual product/service/audience/keyword — no generic titles or buzzwords.
 - summary: which product/service + value prop + who it's for.
 - hashtags: one space-separated string, 4-6 tags from the brand's keywords/niche/name.

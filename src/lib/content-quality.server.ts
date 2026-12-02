@@ -14,6 +14,7 @@
  *   CONTENT_QUALITY_MIN_SCORE   rewrite below this score out of 10 (default 7)
  *   CONTENT_QUALITY_TIMEOUT_MS  longest the editor pass may take (default 25000)
  */
+import { ENGAGEMENT_RUBRIC } from "@/lib/engagement-intel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { chatJSON } from "@/lib/ai.server";
@@ -134,6 +135,7 @@ export interface RuleFinding {
 }
 
 const STORY = /\b([Mm]eet [A-Z][a-z]+|[A-Z][a-z]+['’]s (?:story|journey|win|result)|went from \d|real stories?|success stor(?:y|ies)|a customer (?:said|told)|one of our (?:customers|clients|students|patients|parents))\b/;
+const EVENT_RE = /\b(?:join us live|live (?:demo|session|webinar|q ?& ?a|stream|workshop)|webinar|giveaway|contest|today only|ends (?:tonight|today|soon)|hurry|last chance|register now|free (?:consultation|trial|demo|audit))\b/i;
 const PLACEHOLDER_RE = /\[(?!(?:HOOK|BODY|CTA)\])[A-Za-z][^\]\n]{0,30}\]/i;
 const RISK_RE = /\b(guarantee[ds]?|risk[- ]free|faster than ever|in (?:just )?(?:a few |\d+ )?seconds|in just (?:an? |one |\d+ )(?:hour|minute)s?|in half|half the (?:time|cost)|twice as fast|\d+x faster|100% (?:safe|natural|effective|secure)|(?:magic(?:al)?|miracle|game[- ]chang(?:er|ing)|revolutionary|unbelievable)|(?:save[sd]?|saving) (?:you )?(?:hours|an hour|one hour|\d+ hours)|(?:an|one|1)[- ]hour (?:tip|fix|trick|win))\b/i;
 // Health and speed promises are never allowed on the brand's say-so: a compliance note that says
@@ -250,10 +252,17 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
     const words = squash(offer).split(" ").filter((w) => w && !STOP.has(w));
     const hit = words.filter((w) => flat.includes(w)).length;
     if (words.length >= 3 && hit / words.length >= 0.5 && !flat.includes(squash(offer))) {
-      out.push(`the offer is not quoted exactly as the brand wrote it: "${offer}"`);
-      break;
+      // Natural wording is fine; the offer's facts are not: every number in it must still appear.
+      const missing = (offer.match(/\d+(?:[.,]\d+)?/g) ?? []).filter((n) => !flat.includes(squash(n)));
+      if (missing.length) {
+        out.push(`the offer's figures are changed or missing (${missing.join(", ")}); keep every number of: "${offer}"`);
+        break;
+      }
     }
   }
+  // An event, live session, giveaway or deadline the brand never announced is invented.
+  const eventHit = t.match(EVENT_RE)?.[0];
+  if (eventHit && !brandText.toLowerCase().includes(eventHit.toLowerCase())) out.push(`an event, live session, giveaway or deadline the brand never announced ("${eventHit}")`);
   // At least one focus keyword (all its words) must be in the piece.
   const kws = brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i).split(",").map((x) => x.trim()).filter(Boolean);
   if (kws.length && !kws.some((k) => flat.includes(squash(k)))) {
@@ -344,7 +353,7 @@ const EDITOR_SCHEMA = {
 
 const EDITOR_SYSTEM = `You are a sharp, experienced social media editor for small businesses in India. You edit posts written by an AI so they read like a skilled human wrote them for THIS brand.
 
-Score each piece from 1 to 10 on: sounds like this brand (voice, dos and don'ts, compliance notes), a first line that stops the scroll, specific rather than generic (real products, places, details from the brand info), natural human rhythm (no stiff or salesy phrasing), and fit for the platform. Be strict: 7 means "I would post this as it is".
+Score each piece from 1 to 10 on: sounds like this brand (voice, dos and don'ts, compliance notes), a first line that stops the scroll, specific rather than generic (real products, places, details from the brand info), natural human rhythm (no stiff or salesy phrasing), and fit for the platform. Be strict: 7 means "I would post this as it is". ${ENGAGEMENT_RUBRIC}
 
 For every piece scoring below the pass mark, rewrite its title, caption and (video only) script to fix the issues you found. Rules for rewrites:
 - Keep the same idea and the same single language as the original. Never add words from another language.
@@ -584,7 +593,7 @@ const RESCORE_SCHEMA = {
   additionalProperties: false,
 };
 
-const RESCORE_SYSTEM = `You are a strict social media editor for small businesses in India. Score each post from 1 to 10 on: sounds like this brand (voice, dos and don'ts, compliance notes), a first line that stops the scroll, specific rather than generic (real products, places, details from the brand info), natural human rhythm (no stiff or salesy phrasing), and fit for the platform. 7 means "I would post this as it is". Return one score per id and nothing else.`;
+const RESCORE_SYSTEM = `You are a strict social media editor for small businesses in India. Score each post from 1 to 10 on: sounds like this brand (voice, dos and don'ts, compliance notes), a first line that stops the scroll, specific rather than generic (real products, places, details from the brand info), natural human rhythm (no stiff or salesy phrasing), and fit for the platform. 7 means "I would post this as it is". ${ENGAGEMENT_RUBRIC} Return one score per id and nothing else.`;
 
 /**
  * The editor's rewrites are scored a second time. A rewrite that scores lower than the original it replaced is

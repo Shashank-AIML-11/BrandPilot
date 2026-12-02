@@ -19,19 +19,24 @@ export async function publishItemToChannels(
   const { data } = await supabaseAdmin
     .from("content_items")
     .select(
-      "id, brand_id, status, type, title, summary, body, caption, hashtags, image_url, video_url, carousel_slides, carousel_image_urls, published_channels",
+      "id, brand_id, status, type, title, summary, body, caption, hashtags, image_url, video_url, carousel_slides, carousel_image_urls, published_channels, style_meta",
     )
     .eq("id", itemId)
     .eq("user_id", userId)
     .maybeSingle();
 
   const item = data as unknown as
-    (PublishItem & { published_channels: string[] | null; brand_id: string | null; status: string }) | null;
+    (PublishItem & { published_channels: string[] | null; brand_id: string | null; status: string; style_meta?: { claims_left?: string | null } | null }) | null;
   if (!item) throw new Error("Content not found");
 
   // A slot the AI never filled is a placeholder, not a post. Never publish it.
   if (item.status === "failed" || item.title === FAILED_PLACEHOLDER_TITLE) {
     throw new Error("This card failed to generate, so there is nothing to post. Delete it and generate again.");
+  }
+
+  // A piece the editor could not make faithful to the Brand Profile is never posted until it is edited or regenerated.
+  if (item.style_meta?.claims_left) {
+    throw new Error(`Held back: this post says something the Brand Profile does not support (${String(item.style_meta.claims_left).slice(0, 160)}). Edit the text or regenerate it.`);
   }
 
   // Last-line safety gate: never post anything the safety check flags, however it got here.

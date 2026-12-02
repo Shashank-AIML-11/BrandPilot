@@ -32,3 +32,14 @@ describe("presenter share", () => {
     expect(presenterTurn("x")).toBe(presenterTurn("x"));
   });
 });
+
+import { engagementContext, UNIVERSAL } from "@/lib/engagement-intel";
+describe("engagement intelligence", () => {
+  it("adds universal and platform factors, and none for unknown types", () => {
+    const c = engagementContext(["instagram_reel", "linkedin_post"]);
+    expect(c).toContain("Instagram Reel");
+    expect(c).toContain("LinkedIn post");
+    expect(c).toContain(UNIVERSAL[0]!.rule);
+    expect(engagementContext(["nope"])).not.toContain("nope:");
+  });
+});

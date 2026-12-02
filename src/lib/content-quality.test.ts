@@ -259,9 +259,13 @@ describe("amounts, offers, keywords and language", () => {
   it("accepts units that the brand text states", () => {
     expect(unsupportedClaims(row("Open 3 days a week, specialty coffee Indiranagar"), brandTxt)).toEqual([]);
   });
-  it("flags an offer that is reworded but accepts it quoted exactly", () => {
-    expect(unsupportedClaims(row("A free pastry with every weekday coffee bundle before 11 AM, specialty coffee Indiranagar"), brandTxt).join(" ")).toMatch(/offer is not quoted exactly/);
+  it("allows natural offer wording but flags changed figures", () => {
+    expect(unsupportedClaims(row("Get a free pastry when you order 2 weekday coffees before 11 AM, specialty coffee Indiranagar"), brandTxt)).toEqual([]);
+    expect(unsupportedClaims(row("Buy 3 weekday coffees, get a pastry free before 11 AM at our specialty coffee Indiranagar cafe"), brandTxt).join(" ")).toMatch(/offer's figures/);
     expect(unsupportedClaims(row("Buy 2 weekday coffees, get a pastry free before 11 AM at our specialty coffee Indiranagar cafe"), brandTxt)).toEqual([]);
+  });
+  it("flags invented events and giveaways", () => {
+    expect(unsupportedClaims(row("Join our live webinar on coffee, specialty coffee Indiranagar"), brandTxt).join(" ")).toMatch(/never announced/);
   });
   it("needs a focus keyword and English only", () => {
     expect(unsupportedClaims(row("Fresh roasts every week"), brandTxt).join(" ")).toMatch(/focus keywords/);

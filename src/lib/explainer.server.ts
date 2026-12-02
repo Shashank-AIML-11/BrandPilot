@@ -54,6 +54,10 @@ export interface ExplainerInput {
   logoUrl?: string | null; // public/signed URL
   /** Whether the logo is light or dark (from logoTone); a light logo gets a dark tile. */
   logoTone?: "light" | "dark" | null;
+  /** Tight logo copies for light and dark scenes (no tile needed). */
+  logoInk?: string | null;
+  logoWhite?: string | null;
+  logoRatio?: number;
   scenes?: ExplainerScene[]; // written + illustrated by prepareScenes()
   photoPrompt?: string | null;
   /** Spoken language of the video. English unless set; picks SHOTSTACK_VOICE_<CODE> (e.g. _HI, _MR, _TA) when that env var exists. */
@@ -455,6 +459,11 @@ Return JSON: {"scenes":[...]}`,
       const used = new Set<string>();
       for (const sc of scenes) {
         if (LAYOUT_BY_ID.get(sc.layout)?.image !== "video" || !sc.img) continue;
+        const ai = await import("@/lib/ai-clips.server");
+        const aiCtx = { userId: input.userId, brandId: input.brandId ?? null, idea: sc.img, brand: brand as never };
+        // 1) a clip this brand already owns (AI-made earlier), 2) free stock that fits, 3) one new AI clip, 4) a designed scene.
+        const owned = await ai.storedAiClip(admin as never, aiCtx, used);
+        if (owned) { sc.videoUrl = owned.url; continue; }
         const clip = await stockVideo(admin as never, { userId: input.userId, brandId: input.brandId ?? null, idea: sc.img, exclude: used });
         // A clip is used only when it really fits this brand and scene. Otherwise the scene becomes a designed
         // statement scene: no footage beats footage that says nothing (or something wrong) about the brand.
@@ -463,6 +472,10 @@ Return JSON: {"scenes":[...]}`,
           sc.videoUrl = null;
           sc.layout = "statement";
         } else sc.videoUrl = clip?.url ?? null;
+        if (!sc.videoUrl) {
+          const made = await ai.makeAiClip(admin as never, aiCtx, used);
+          if (made) { sc.videoUrl = made.url; sc.layout = "broll"; }
+        }
       }
     }
 
@@ -563,8 +576,15 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   const sceneClips: unknown[] = [];
   const imageClips: unknown[] = [];
   const cardClips: unknown[] = [];
+  const logoClips: unknown[] = [];
   scenes.forEach((sc, i) => {
     const rendered = renderScene(sc, T, i, scenes.length, i === last);
+    if (input.logoInk && input.logoWhite) {
+      // the wordmark itself, dark on light scenes and white on dark ones, evenly sized (no tile)
+      const lh = 70;
+      const lw = Math.min(300, Math.round(lh * (input.logoRatio ?? 3)));
+      logoClips.push({ asset: { type: "image", src: rendered.layout.dark ? input.logoWhite : input.logoInk }, ...timing(i), position: "topLeft", offset: { x: 0.06, y: -0.04 }, fit: "contain", width: lw, height: lh });
+    }
     const transition = i === last ? { in: TRANSITIONS[i % TRANSITIONS.length], out: "fade" } : { in: TRANSITIONS[i % TRANSITIONS.length] };
     sceneClips.push({ asset: rendered.asset, ...timing(i), width: W, height: H, transition });
     if (rendered.layout.id === "broll" && sc.videoUrl) {
@@ -652,7 +672,8 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
       })),
     });
   }
-  if (input.logoUrl) {
+  if (logoClips.length) tracks.push({ clips: logoClips });
+  else if (input.logoUrl) {
     tracks.push({
       clips: [
         // a soft white tile behind the logo so it reads on any scene colour, then the logo itself at a size people can see

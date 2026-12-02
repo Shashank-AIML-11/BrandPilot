@@ -183,6 +183,9 @@ export interface ComposeInput {
   whatsapp?: string | null;
   logoUrl?: string | null;
   logoTone?: "light" | "dark" | null;
+  logoInk?: string | null;
+  logoWhite?: string | null;
+  logoRatio?: number;
   colors?: { primary?: string; secondary?: string; accent?: string } | null;
 }
 
@@ -258,7 +261,13 @@ export function buildPresenterTimeline(input: ComposeInput, embedFont = true) {
     ],
   });
 
-  if (input.logoUrl) {
+  if (input.logoInk && input.logoWhite) {
+    const bg = cleanColor(c.secondary, "#0f172a").replace("#", "");
+    const n = parseInt(bg.length === 3 ? bg.split("").map((x) => x + x).join("") : bg.padEnd(6, "0").slice(0, 6), 16);
+    const dark = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) < 140;
+    const lw = Math.min(300, Math.round(70 * (input.logoRatio ?? 3)));
+    tracks.push({ clips: [{ asset: { type: "image", src: dark ? input.logoWhite : input.logoInk }, start: 0, length: "end", position: "topLeft", offset: { x: 0.06, y: -0.04 }, fit: "contain", width: lw, height: 70 }] });
+  } else if (input.logoUrl) {
     tracks.push({
       clips: [
         { asset: { type: "html5", html: "<div class='t'></div>", css: `html,body{margin:0;padding:0;width:240px;height:150px;background:transparent}.t{width:240px;height:150px;border-radius:28px;background:${input.logoTone === "light" ? "rgba(15,23,42,.92)" : "rgba(255,255,255,.94)"}}` }, width: 240, height: 150, start: 0, length: "end", position: "topLeft", offset: { x: 0.04, y: -0.024 } },

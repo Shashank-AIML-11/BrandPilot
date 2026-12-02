@@ -38,7 +38,7 @@ export function costOf(kind: string, units?: number | null): number {
   const u = units ?? DEFAULT_UNITS[kind as CostKind] ?? 1;
   switch (kind) {
     case "fal_image": return u * num("FAL_USD_PER_IMAGE", 0.04);
-    case "fal_video": return u * num("FAL_USD_PER_VIDEO_SEC", 0.06);
+    case "fal_video": return u * num("FAL_USD_PER_VIDEO_SEC", /veo3\.1\/lite/.test(process.env["FAL_VIDEO_MODEL"] ?? "") ? 0.03 : 0.06);
     case "shotstack_render": return (u / 60) * num("SHOTSTACK_USD_PER_MIN", 0.2) + num("TTS_USD_PER_RENDER", 0.015);
     case "heygen_render": return (u / 60) * heygenPerMinute();
     case "llm_call": return u * num("LLM_USD_PER_CALL", 0.004);

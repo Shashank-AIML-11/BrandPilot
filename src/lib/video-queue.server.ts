@@ -47,6 +47,7 @@ async function explainerInputFor(
     colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
     logoUrl,
     logoTone: await (await import("@/lib/logo-tone.server")).logoTone(logoUrl),
+    ...(await (async () => { const v = await (await import("@/lib/logo-tone.server")).logoVariants(admin, { userId: owner.userId, brandId: owner.brandId }, logoUrl); return { logoInk: v.ink, logoWhite: v.white, logoRatio: v.ratio }; })()),
     language,
     voiceStyle: String(brand?.["voice_style"] ?? ""),
     photoPrompt: imagePromptFor(
@@ -457,6 +458,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
             whatsapp: (brand?.["whatsapp_number"] as string | null | undefined) ?? null,
             logoUrl,
             logoTone: await (await import("@/lib/logo-tone.server")).logoTone(logoUrl),
+            ...(await (async () => { const v = await (await import("@/lib/logo-tone.server")).logoVariants(admin, { userId: item.user_id, brandId: item.brand_id ?? null }, logoUrl); return { logoInk: v.ink, logoWhite: v.white, logoRatio: v.ratio }; })()),
             colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
           });
           await admin.from("content_items").update({ video_job_id: `ss_${renderId}` }).eq("id", item.id);

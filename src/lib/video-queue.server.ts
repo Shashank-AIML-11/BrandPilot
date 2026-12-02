@@ -424,6 +424,42 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
         continue;
       }
       try {
+        // Presenter reel, step 1: the HeyGen clip. When it is ready, compose it with the brand overlays (step 2, Shotstack).
+        if (item.video_job_id.startsWith("hg_")) {
+          const pres = await import("@/lib/presenter.server");
+          const st = await pres.heygenStatus(item.video_job_id.slice(3));
+          if (st.status === "failed" || (st.status === "completed" && !st.url)) {
+            // Never leave the reel stuck: re-queue it as the standard explainer reel.
+            const { data: m } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
+            const meta = ((m as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
+            await admin.from("content_items").update({ video_status: "none", video_job_id: null, video_error: `Presenter video failed (${st.error ?? "no file"}); using the standard reel.`, style_meta: { ...meta, presenter_failed: true } } as never).eq("id", item.id);
+            continue;
+          }
+          if (st.status !== "completed") continue;
+          const { data: m } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
+          const meta = ((m as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
+          const plan = meta["presenter"] as import("@/lib/presenter.server").PresenterPlan | undefined;
+          const brand = (await loadBrand(admin, item.user_id, item.brand_id)) as Record<string, unknown> | null;
+          if (!plan) throw new Error("The presenter plan was not saved.");
+          let logoUrl: string | null = null;
+          const logoPath = String(brand?.["logo_url"] ?? "");
+          if (logoPath) {
+            const { data: signed } = await admin.storage.from("content-media").createSignedUrl(logoPath, 60 * 60 * 6);
+            logoUrl = signed?.signedUrl ?? null;
+          }
+          const renderId = await pres.submitPresenterCompose({
+            heygenUrl: st.url!,
+            seconds: st.duration ?? 12,
+            plan,
+            brandName: String(brand?.["business_name"] ?? ""),
+            website: String(brand?.["website"] ?? ""),
+            whatsapp: (brand?.["whatsapp_number"] as string | null | undefined) ?? null,
+            logoUrl,
+            colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
+          });
+          await admin.from("content_items").update({ video_job_id: `ss_${renderId}` }).eq("id", item.id);
+          continue;
+        }
         const job = await getVideoJob(item.video_job_id);
         if (job.status === "failed") {
           await admin
@@ -605,8 +641,26 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
 
           const brand = await loadBrand(admin, item.user_id, item.brand_id);
           let job;
+          // Presenter reel (HeyGen): used when switched on. Any problem falls through to the standard reel below.
           try {
-          job = await createVideoJob(
+            const pres = await import("@/lib/presenter.server");
+            if (pres.presenterEnabled()) {
+              const { data: m } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
+              const meta = ((m as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
+              if (!meta["presenter_failed"]) {
+                const { pickVideoLanguage } = await import("@/lib/languages");
+                const language = pickVideoLanguage(String((brand as Record<string, unknown> | null)?.["languages"] ?? ""), item.scheduled_date ?? item.id);
+                const plan = await pres.writePresenterPlan(brand, { title: item.title, summary: item.summary, video_script: item.video_script }, language);
+                const hgId = await pres.submitPresenter(plan, (brand as Record<string, unknown> | null)?.["brand_colors"] as { secondary?: string; primary?: string } | null);
+                await admin.from("content_items").update({ style_meta: { ...meta, presenter: plan, voice_language: language } } as never).eq("id", item.id);
+                job = { id: `hg_${hgId}`, status: "queued" as const };
+              }
+            }
+          } catch (presenterError) {
+            console.error("[presenter] falling back to the standard reel:", presenterError instanceof Error ? presenterError.message : presenterError);
+          }
+          try {
+          if (!job) job = await createVideoJob(
             videoPromptFor(
               {
                 type: item.type,

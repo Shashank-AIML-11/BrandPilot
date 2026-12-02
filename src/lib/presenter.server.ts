@@ -83,7 +83,7 @@ export async function writePresenterPlan(
   const b = brand as Record<string, unknown> | null;
   const name = String(b?.["business_name"] ?? "");
   const out = await chatJSON<Record<string, unknown>>(
-    `You write the script for a 10 to 12 second vertical video of a presenter talking to camera, in the style of a strong Indian small-business offer reel. Plain, human, specific, confident. Present ONE concrete offer of THIS brand. Never invent prices, numbers, awards, statistics, customers or ratings that are not in the brand information. Follow the brand's positioning exactly: never describe it as anything the brand information does not say it is. ${language === "hi" ? "The spoken script is in natural conversational Hindi written in Devanagari; every on-screen field is plain English." : "Write every word in plain English only."}`,
+    `You write the script for an 18 to 20 second vertical video of a presenter talking to camera, in the style of a strong Indian small-business offer reel. Plain, human, specific, confident. Present ONE concrete offer of THIS brand. Never invent prices, numbers, awards, statistics, customers or ratings that are not in the brand information. Follow the brand's positioning exactly: never describe it as anything the brand information does not say it is. ${language === "hi" ? "The spoken script is in natural conversational Hindi written in Devanagari; every on-screen field is plain English." : "Write every word in plain English only."}`,
     `${ctx}
 
 Topic: ${item.title ?? ""}
@@ -91,7 +91,7 @@ Summary: ${item.summary ?? ""}
 Draft: ${item.video_script ?? ""}
 
 Return JSON with:
-- "script": what the presenter says. Exactly 3 short sentences, 24 to 30 words in total: (1) a hook that stops the scroll in the first second, (2) the one offer or promise, in the brand's own words, (3) tell people to message ${name} on WhatsApp now. Say the brand name "${name}" in full, never abbreviate it.
+- "script": what the presenter says. Exactly 4 short sentences, 40 to 46 words in total: (1) a hook of at most 8 words that puts the strongest claim, number from the brand information, or sharp question FIRST, (2) the one offer or promise, in the brand's own words, (3) one concrete proof or benefit from the brand information, (4) tell people to message ${name} on WhatsApp now. Say the brand name "${name}" in full, never abbreviate it.
 - "headline": on-screen offer line, max 7 words, the brand's own words.
 - "points": exactly 3 benefit points, each max 5 words, taken from the brand's products, services or positioning.
 - "tag": 1 to 3 words naming the category of the offer.
@@ -101,7 +101,7 @@ Return JSON with:
   // Never keep a number the brand did not give us.
   const facts = ctx.replace(/[,\s]/g, "").toLowerCase();
   const numbersOk = (t: string) => (t.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => facts.includes(n));
-  const script = clean(out["script"], 400);
+  const script = clean(out["script"], 340);
   const headline = clean(out["headline"], 70);
   const points = (Array.isArray(out["points"]) ? out["points"] : []).map((p) => clean(p, 40)).filter(Boolean).slice(0, 3);
   if (script.split(/\s+/).length < 8 || points.length < 2) throw new Error("The presenter script came back incomplete.");
@@ -220,26 +220,28 @@ export function buildPresenterTimeline(input: ComposeInput, embedFont = true) {
     ],
   });
 
-  // Checklist chips slide in one by one on the left, then clear for the end card.
-  const chipStart = Math.max(2.2, d * 0.42);
-  const chipClips = input.plan.points.slice(0, 3).map((pt, i) => {
-    const s = chipStart + i * 0.7;
+  // Cutaways: every few seconds the presenter is interrupted by a full-screen card for one benefit (like the
+  // B-roll and UI cutaways of strong talking-head reels). The voice continues underneath.
+  const pts = input.plan.points.slice(0, 3);
+  const firstCut = 4.2;
+  const slot = pts.length ? Math.max(2.4, (endStart - firstCut - 0.4) / pts.length) : 0;
+  const cutClips = pts.map((pt, i) => {
+    const s = firstCut + i * slot;
+    const len = Math.max(1.4, Math.min(2.2, slot - 0.5));
     return {
       asset: {
         type: "html5",
-        html: `<div class='c'><span class='k'>&#10003;</span><span class='t'>${esc(pt)}</span></div>`,
-        css: `${base}.c{width:560px;height:96px;display:flex;align-items:center;gap:18px;padding:0 24px;box-sizing:border-box;background:rgba(255,255,255,.96);border-radius:20px;border-left:10px solid ${accent}}.k{flex:none;width:46px;height:46px;border-radius:23px;background:${accent};color:${readableOn(accent)};font-weight:800;font-size:30px;line-height:46px;text-align:center}.t{color:#0f172a;font-weight:800;font-size:30px;line-height:1.15}`,
-        width: 560,
-        height: 96,
+        html: `<div class='c'><div class='n'>${i + 1}/${pts.length}</div><div class='k'>&#10003;</div><div class='t'>${esc(pt)}</div></div>`,
+        css: `${base}.c{width:${W}px;height:${H}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:0 64px;box-sizing:border-box;background:linear-gradient(160deg,${primary},${cleanColor(c.secondary, "#0f172a")})}.n{font-weight:800;font-size:30px;color:rgba(255,255,255,.7);letter-spacing:2px}.k{width:120px;height:120px;border-radius:60px;background:${accent};color:${readableOn(accent)};font-size:70px;font-weight:800;display:flex;align-items:center;justify-content:center}.t{font-weight:800;font-size:68px;line-height:1.12;text-align:center;color:#fff}`,
+        width: W,
+        height: H,
       },
       start: s,
-      length: Math.max(0.8, endStart - s),
-      position: "left",
-      offset: { x: 0.03, y: -0.02 + i * 0.105 },
-      transition: { in: "slideRight", out: "fade" },
+      length: len,
+      transition: { in: "slideUp", out: "fade" },
     };
   });
-  tracks.push({ clips: chipClips });
+  tracks.push({ clips: cutClips });
 
   // Headline banner at the top while the presenter opens.
   tracks.push({

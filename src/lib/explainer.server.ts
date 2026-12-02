@@ -159,6 +159,23 @@ const REEL_PLAYBOOK = `REEL PLAYBOOK (follow it, it is what makes a reel worth w
 const wordBudget = () => Math.floor(maxSeconds() * 2.2);
 const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 
+/**
+ * About half of the reels end on "Comment [WORD] and follow" instead of the website button (EXPLAINER_COMMENT_CTA_SHARE,
+ * default 50). The word comes from the brand's own name, so nothing is invented.
+ */
+export function withCommentEnding(list: ExplainerScene[], input: { brandName: string; item: { id: string } }): ExplainerScene[] {
+  const share = Math.min(100, Math.max(0, Number.parseInt(process.env["EXPLAINER_COMMENT_CTA_SHARE"] ?? "50", 10) || 0));
+  let h = 0;
+  for (const ch of input.item.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  if (h % 100 >= share || list.length < 3) return list;
+  const kw = (input.brandName.split(/\s+/)[0] ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
+  if (kw.length < 3) return list;
+  const out = [...list];
+  const last = out[out.length - 1]!;
+  out[out.length - 1] = { ...last, layout: "cta_end", voice: `Comment ${kw} and follow ${input.brandName} for more.`, title: `Comment **${kw}**`, sub: `Follow ${input.brandName} for more`, btn: `Comment ${kw}` };
+  return out;
+}
+
 /** Drops the longest middle scenes until the spoken words fit the time limit. Keeps first and last. */
 function fitToBudget(list: ExplainerScene[]): ExplainerScene[] {
   const out = [...list];
@@ -371,7 +388,8 @@ export async function prepareScenes(
   const lang: SpokenLang = input.language === "hi" ? "hi" : "en";
   let scenes: ExplainerScene[] = fallback;
   const maxImages = Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_IMAGES"] ?? "2", 10) || 0);
-  const count = Math.min(6, Math.max(4, Number.parseInt(process.env["EXPLAINER_SCENES"] ?? "5", 10) || 5));
+  const count = Math.min(10, Math.max(4, Number.parseInt(process.env["EXPLAINER_SCENES"] ?? "9", 10) || 9));
+  const perScene = Math.max(7, Math.min(13, Math.round(wordBudget() / count) + 2));
   const softwareBrand = /\b(software|saas|app|platform|ai|automation|dashboard|copilot|tool)\b/i.test(
     `${String((brand as Record<string, unknown> | null)?.["business_name"] ?? "")} ${String((brand as Record<string, unknown> | null)?.["products_services"] ?? "")} ${String((brand as Record<string, unknown> | null)?.["description"] ?? "")}`,
   );
@@ -407,9 +425,9 @@ Selling points to use: ${plan.points.join(" | ")}
 Call to action: ${plan.cta}
 Brand website: ${input.website}
 ${funnel}
-The whole video must be ${maxSeconds()} seconds or less when spoken aloud. That means the TOTAL of all "voice" lines is at most ${budget} words and every voice line is a COMPLETE sentence of at most 13 words (never a fragment that depends on the next line).
+The whole video must be ${maxSeconds()} seconds or less when spoken aloud. That means the TOTAL of all "voice" lines is at most ${budget} words and every voice line is a COMPLETE sentence of at most ${perScene} words (never a fragment that depends on the next line).
 ${recent ? `Recent videos for this brand already used these hooks, so open differently: ${recent}\n` : ""}${direction}${REEL_PLAYBOOK}
-Write exactly ${count} scenes. Scene 1 is a hook that stops the scroll (a problem the audience feels). The middle scenes each teach ONE concrete thing about THIS brand using its own products, services and words. The last scene is the call to action naming ${input.brandName} (layout "cta_end").
+Write exactly ${count} scenes. Scene 1 is a hook that stops the scroll: its voice is at most 8 words and puts the strongest claim FIRST (a number from the brand information, a sharp question, or a costly mistake the audience makes); its title is at most 6 words with the same words. Show the product in use at least once with a phone_post, phone_chat, phone_notify or dashboard layout, and never put a number on screen that is not in the brand information. Keep scenes short and fast: each scene teaches ONE thing and the next one adds something new. The middle scenes each teach ONE concrete thing about THIS brand using its own products, services and words. The last scene is the call to action naming ${input.brandName} (layout "cta_end").
 
 Each scene is one screen. Choose the layout that best SHOWS the idea, vary them (never the same layout twice in a row, mix text, list, phone and comparison screens). Layouts:
 ${layoutCatalogue()}
@@ -438,11 +456,13 @@ Return JSON: {"scenes":[...]}`,
       .filter((x): x is ExplainerScene => Boolean(x))
       .map((sc) => ({ ...sc, stats: sc.stats.filter((st) => numbersOk(st.v)) }))
       .filter((sc) => !/\d\s?%/.test(`${sc.voice} ${sc.title} ${sc.sub}`) || numbersOk(`${sc.voice} ${sc.title} ${sc.sub}`))
-      .slice(0, 7);
+      .slice(0, 10);
     if (good.length >= 4) scenes = fitToBudget(lang === "hi" ? arrange(good, maxImages, maxBroll) : ensureBroll(arrange(good, maxImages, maxBroll), maxBroll, input));
   } catch (error) {
     console.error("[explainer] scene writer failed, using plain script:", error);
   }
+
+  scenes = withCommentEnding(scenes, input);
 
   const imagesOff = (process.env["EXPLAINER_IMAGES"] ?? "on").toLowerCase() === "off";
   try {
@@ -640,7 +660,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   // Optional captions: the spoken line shown as a clean English subtitle near the bottom
   // (EXPLAINER_CAPTIONS=on), for people watching with the sound off.
   const captionClips: unknown[] = [];
-  if (spoken === "en" && (process.env["EXPLAINER_CAPTIONS"] ?? "").trim().toLowerCase() === "on") {
+  if (false) {
     const capH = 230;
     scenes.forEach((sc, i) => {
       const line = String(sc.voice ?? "").replace(/\*+/g, "").trim();

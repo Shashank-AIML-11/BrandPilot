@@ -35,6 +35,8 @@ export interface SceneFields {
   a: string[];
   b: string[];
   img: string;
+  /** Optional button text for the closing scene (e.g. "Comment GROW"). */
+  btn?: string;
 }
 
 export interface Theme {
@@ -131,6 +133,7 @@ html,body{width:${W}px;height:${T.H}px;margin:0;padding:0;overflow:hidden}
 body{font-family:'Montserrat',Arial,Helvetica,sans-serif;color:${ink}}
 @keyframes rise{from{opacity:0;transform:translateY(60px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+@keyframes wordlit{from{opacity:.3;transform:scale(.94)}to{opacity:1;transform:none}}
 @keyframes wordin{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes sweep{from{width:0}to{width:84px}}
 @keyframes float1{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,90px) scale(1.25)}}
@@ -151,8 +154,8 @@ body{font-family:'Montserrat',Arial,Helvetica,sans-serif;color:${ink}}
 .ic svg{animation:wiggle 1.2s .8s ease-in-out 2}
 .phone{animation:pop .7s cubic-bezier(.2,.9,.25,1.1) both}
 .btn{animation:pop .6s .5s both,pulse 1.1s 1.2s ease-in-out infinite}
-.cap .w{display:inline-block;opacity:0;animation:wordin .28s ease-out forwards}
-.cap b.w{animation:wordin .28s ease-out forwards,pulse .6s ease-in-out 1}
+.cap .w{display:inline-block;opacity:.3;animation:wordlit .3s ease-out forwards}
+.cap b.w{animation:wordlit .3s ease-out forwards,pulse .6s ease-in-out 1}
 .prog i.on:last-child{transform-origin:left;animation:fillbar 4s linear both}
 .f{position:relative;width:${W}px;height:${T.H}px;display:flex;flex-direction:column}
 .top{height:${Math.round(T.H * 0.105)}px;padding:34px 40px 0 ${T.hasLogo ? 128 : 40}px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;color:${soft}}
@@ -160,7 +163,7 @@ body{font-family:'Montserrat',Arial,Helvetica,sans-serif;color:${ink}}
 .prog i{flex:1;height:5px;border-radius:3px;background:${line}}
 .prog i.on{background:${T.accent}}
 .body{flex:1;padding:6px 48px 0;display:flex;flex-direction:column;justify-content:center;min-height:0}
-.cap{padding:0 44px ${Math.round(T.H * 0.085)}px;text-align:center;font-weight:800;font-size:${T.H < 1000 ? 28 : 31}px;line-height:1.3;color:${ink}}
+.cap{padding:0 44px ${Math.round(T.H * 0.085)}px;text-align:center;font-weight:800;font-size:${T.H < 1000 ? 33 : 37}px;line-height:1.28;color:${ink}}
 .cap b{font-weight:800;background:${T.accent};color:${T.onAccent};padding:1px 9px;border-radius:7px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 h1{font-weight:800;font-size:${T.H < 1000 ? 56 : 64}px;line-height:1.1;letter-spacing:-.5px}
 h1 em,h2 em{font-style:normal;color:${T.accent}}
@@ -373,11 +376,22 @@ export const LAYOUTS: Layout[] = [
     html: (s, T) => `<div class="body"><h2>${emph(s.title)}</h2><div class="col" style="margin-top:26px">${items(s, 4).filter((x) => x.t).map((x) => `<div class="card row" style="padding:18px 22px"><div class="ic" style="width:56px;height:56px">${icon(x.i, T.onAccent, 30)}</div><div class="t" style="font-size:27px">${esc(clip(x.t, 40))}</div></div>`).join("")}</div></div>`,
   },
   {
+    id: "dashboard",
+    use: "An app or dashboard window showing 3-4 things the product tracks or does, as rows with progress bars and a rising trend line. items=[{t}] short names. Shows NO numbers unless stats=[{v,l}] come from the brand information (then shown as chips).",
+    ok: hasItems(3),
+    html: (s, T) => {
+      const widths = [88, 72, 58, 44];
+      const chips = s.stats.filter((x) => x.v).slice(0, 2).map((x) => `<span style="display:inline-block;margin:0 10px 12px 0;padding:8px 16px;border-radius:14px;background:${T.accent};color:${T.onAccent};font-weight:800;font-size:26px">${esc(clip(x.v, 9))} <span style="font-weight:600;font-size:20px">${esc(clip(x.l, 20))}</span></span>`).join("");
+      const rows = items(s, 4).filter((x) => x.t).map((x, i) => `<div style="margin:16px 0"><div class="t" style="font-size:26px">${esc(clip(x.t, 34))}</div><div style="height:16px;border-radius:8px;background:rgba(15,23,42,.09);margin-top:8px"><div style="height:16px;border-radius:8px;background:${T.accent};width:${widths[i] ?? 40}%;transform-origin:left;animation:fillbar 1.1s ${(0.2 + i * 0.25).toFixed(2)}s both"></div></div></div>`).join("");
+      return `<div class="body"><h2>${emph(s.title)}</h2><div class="card" style="margin-top:24px;padding:0;overflow:hidden"><div style="display:flex;gap:8px;padding:16px 22px;border-bottom:2px solid rgba(15,23,42,.08)"><i style="width:14px;height:14px;border-radius:50%;background:#f87171"></i><i style="width:14px;height:14px;border-radius:50%;background:#fbbf24"></i><i style="width:14px;height:14px;border-radius:50%;background:#34d399"></i></div><div style="padding:20px 26px 10px">${chips}${rows}<svg viewBox="0 0 300 70" style="width:100%;height:86px;margin-top:6px"><polyline points="0,60 50,52 100,55 150,34 200,28 250,14 300,6" fill="none" stroke="${T.primary}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>`;
+    },
+  },
+  {
     id: "cta_end",
     dark: true,
     use: "FINAL scene only: call to action with the brand name, a button and the website.",
     ok: () => true,
-    html: (s, T) => `<div class="body" style="justify-content:center"><div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div><h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(btnText(T.cta))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
+    html: (s, T) => `<div class="body" style="justify-content:center"><div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div><h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(s.btn ? clip(s.btn, 28) : btnText(T.cta))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
   },
 ];
 

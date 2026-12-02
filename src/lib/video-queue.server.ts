@@ -644,7 +644,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
           // Presenter reel (HeyGen): used when switched on. Any problem falls through to the standard reel below.
           try {
             const pres = await import("@/lib/presenter.server");
-            if (pres.presenterEnabled()) {
+            if (pres.presenterEnabled() && pres.presenterTurn(`${item.brand_id ?? ""}:${item.scheduled_date ?? item.id}`)) {
               const { data: m } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
               const meta = ((m as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
               if (!meta["presenter_failed"]) {

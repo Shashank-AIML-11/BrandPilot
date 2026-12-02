@@ -10,6 +10,7 @@
  *   HEYGEN_VOICE_ID_HI     optional voice id used when the reel is spoken in Hindi (falls back to HEYGEN_VOICE_ID)
  *   HEYGEN_AVATAR_ENGINE   avatar_iv (default) | avatar_v | avatar_iii | heygen-avatar-6 | heygen-avatar-6-turbo
  *   HEYGEN_RESOLUTION      720p (default) | 1080p
+ *   PRESENTER_SHARE        percent of reel days that use the presenter (default 40); the rest use the standard reel
  *   HEYGEN_DAILY_RENDER_CAP  presenter reels per day (default 3, "off" = no limit)
  *
  * A failed or refused presenter job never blocks the reel: the queue falls back to the standard explainer reel.
@@ -28,6 +29,18 @@ export function presenterEnabled(): boolean {
     Boolean(process.env["HEYGEN_API_KEY"]?.trim()) &&
     Boolean(process.env["HEYGEN_AVATAR_ID"]?.trim())
   );
+}
+
+/**
+ * Not every reel is a presenter reel. PRESENTER_SHARE (percent, default 40) of a brand's reel days use the presenter;
+ * the rest keep the standard reel. The choice is fixed by the date, so a day always gets the same answer.
+ */
+export function presenterTurn(seed: string): boolean {
+  const raw = Number.parseInt(process.env["PRESENTER_SHARE"] ?? "40", 10);
+  const share = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 40;
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 100 < share;
 }
 
 export interface PresenterPlan {

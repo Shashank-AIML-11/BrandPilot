@@ -21,3 +21,14 @@ describe("presenter reel", () => {
     expect((t.timeline.tracks as any)[0].clips[0].asset.html).toContain("loviza.click");
   });
 });
+
+import { presenterTurn } from "@/lib/presenter.server";
+describe("presenter share", () => {
+  it("uses the presenter on some reel days, not all", () => {
+    const days = Array.from({ length: 60 }, (_, i) => `b1:2026-12-${String((i % 28) + 1).padStart(2, "0")}-${i}`);
+    const n = days.filter((d) => presenterTurn(d)).length;
+    expect(n).toBeGreaterThan(10);
+    expect(n).toBeLessThan(45);
+    expect(presenterTurn("x")).toBe(presenterTurn("x"));
+  });
+});

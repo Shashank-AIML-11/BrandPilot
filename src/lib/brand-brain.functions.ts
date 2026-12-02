@@ -25,3 +25,21 @@ export const refreshBrandPlaybook = createServerFn({ method: "POST" })
     }
     return { ok: !!playbook };
   });
+
+/**
+ * Called after Save Profile (and repeated by the page until it reports done): tops this brand's own library up to
+ * 50 relevant photos and 50 relevant clips of free stock, saved permanently for content generation to use first.
+ */
+export const fillBrandStockLibrary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ brandId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadBrand } = await import("@/lib/brand.server");
+    const brand = await loadBrand(supabaseAdmin, context.userId, data.brandId);
+    if (!brand) return { ok: false as const, photos: 0, clips: 0, savedPhotos: 0, savedClips: 0, done: true };
+    await (await import("@/lib/spend-guard.server")).setSpendContext(data.brandId, context.userId);
+    const { fillStockLibrary } = await import("@/lib/stock-media.server");
+    const r = await fillStockLibrary(supabaseAdmin as never, { userId: context.userId, brandId: data.brandId, brand });
+    return { ok: true as const, ...r };
+  });

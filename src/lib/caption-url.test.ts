@@ -19,7 +19,7 @@ describe("withWebsite", () => {
   });
 });
 
-import { encodeItemId, decodeItemId, parseTrackedCode, isBotAgent, withUtm } from "@/lib/tracked-links";
+import { encodeItemId, decodeItemId, parseTrackedCode, isBotAgent, withUtm, shortItemCode, shortCodePrefix, idRangeForPrefix } from "@/lib/tracked-links";
 describe("tracked links", () => {
   const id = "6f1c2a9e-3b7d-4e58-9a10-0c4d5e6f7a8b";
   it("round-trips an item id through the short code", () => {
@@ -34,8 +34,8 @@ describe("tracked links", () => {
     const base = "https://test.app.loviza.click";
     const plain = withContact("Hello\n\n🌐 https://brand.com\n💬 WhatsApp: https://wa.me/919266014951", { website: "brand.com", whatsapp: "9266014951" });
     const out = withContact(plain, { website: "brand.com", whatsapp: "9266014951", track: { base, itemId: id } });
-    expect(out).toContain(`${base}/r/${encodeItemId(id)}s`);
-    expect(out).toContain(`${base}/r/${encodeItemId(id)}w`);
+    expect(out).toContain(`${base}/r/${shortItemCode(id)}s`);
+    expect(out).toContain(`${base}/r/${shortItemCode(id)}w`);
     expect(out).not.toContain("wa.me");
     expect(out.match(/🌐/g)).toHaveLength(1);
     expect(withContact(out, { website: "brand.com", whatsapp: "9266014951", track: { base, itemId: id } })).toBe(out);
@@ -54,5 +54,18 @@ describe("X posts keep their links", () => {
     const out = withContact(body, { website: "loviza.click", whatsapp: "8904002195" }, "twitter_post");
     expect(out).toContain("loviza.click");
     expect(out).toContain("wa.me/918904002195");
+  });
+});
+
+describe("short tracked codes", () => {
+  const id = "0f4c2a9e-7b31-4d58-9a06-3e8d1c5b7f20";
+  it("is 7 characters and resolves back to the id's start", () => {
+    const code = shortItemCode(id);
+    expect(code).toHaveLength(7);
+    const prefix = shortCodePrefix(code)!;
+    expect(id.replace(/-/g, "").startsWith(prefix)).toBe(true);
+    const { lo, hi } = idRangeForPrefix(prefix);
+    expect(id >= lo && id <= hi).toBe(true);
+    expect(parseTrackedCode(`${code}s`)).toEqual({ prefix, kind: "site" });
   });
 });

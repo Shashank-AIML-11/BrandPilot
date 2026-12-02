@@ -371,3 +371,184 @@ export async function prefetchFootage(
     return 0;
   }
 }
+
+/* ------------------------------------------------------------------------------------------------------------- *
+ * Brand library fill: when a Brand Profile is saved, top the brand's own library up to PHOTO_TARGET photos and
+ * CLIP_TARGET clips (default 50 each) of free stock that honestly shows THIS brand's subject. Content generation
+ * then reads from the library first and only searches or generates when nothing fits.
+ *
+ * Works in short rounds (about 35 s each) so it fits a server call; the Brand Profile page repeats rounds until it
+ * reports done. Search phrases come from one AI call per round (brand profile in, filmable phrases out; phrases
+ * already used are remembered in the saved rows' `prompt` column), every candidate list is checked by one more
+ * cheap AI call, and files go into the brand's own storage folder with their own tags.
+ *
+ * Env: STOCK_LIBRARY_PHOTOS (default 50), STOCK_LIBRARY_CLIPS (default 50)
+ * ------------------------------------------------------------------------------------------------------------- */
+const STOCK_SOURCES = ["pixabay", "pexels"];
+const NEVER_USED = "2000-01-01T00:00:00.000Z"; // a fresh stock item must be usable straight away, not wait out the reuse cooldown
+
+export interface FillResult { photos: number; clips: number; savedPhotos: number; savedClips: number; done: boolean }
+
+async function stockCounts(a: SupabaseClient, brandId: string): Promise<{ photos: number; clips: number }> {
+  const one = async (kind: string) =>
+    (await a.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", brandId).eq("kind", kind).in("source", STOCK_SOURCES)).count ?? 0;
+  return { photos: await one("photo"), clips: await one("broll") };
+}
+
+async function approvedNumbers(
+  brand: unknown,
+  kind: "photo" | "clip",
+  query: string,
+  tagLines: string[],
+  keep: number,
+): Promise<number[]> {
+  if (!tagLines.length) return [];
+  try {
+    const [{ chatJSON }, { brandContext }] = await Promise.all([import("@/lib/ai.server"), import("@/lib/content.server")]);
+    const out = await chatJSON<{ ids?: number[] }>(
+      `You pick free stock ${kind}s for one business's social content. Pick only a ${kind} whose tags show the business's OWN subject (its products, craft, trade or service in use) or the real setting its customers are in. For a software, service or marketing business that means the people it helps in a real working moment (an owner at a laptop or phone, a shop or cafe counter, a team planning at a desk). Reject animals, scenery, landmarks, children, medical or industrial shots, anything about a different trade, and anything with text, logos or watermarks.`,
+      `${brandContext(brand as never)}\nSearch phrase: ${query}\nCandidates (number: tags):\n${tagLines.map((t, i) => `${i + 1}: ${t}`).join("\n")}\nReturn {"ids":[numbers]} with at most ${keep} candidate numbers, best first. Return {"ids":[]} if none fits.`,
+      { type: "object", properties: { ids: { type: "array", items: { type: "integer" } } }, required: ["ids"], additionalProperties: false } as never,
+      { reasoningEffort: "low", maxTokens: 150 },
+    );
+    return (out.ids ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= tagLines.length).slice(0, keep);
+  } catch (error) {
+    console.error("[stock-library] fit check failed", error);
+    return [];
+  }
+}
+
+async function searchPlan(brand: unknown, used: string[], photos: number, clips: number): Promise<{ photo: string[]; clip: string[] }> {
+  try {
+    const [{ chatJSON }, { brandContext }] = await Promise.all([import("@/lib/ai.server"), import("@/lib/content.server")]);
+    const out = await chatJSON<{ photo_queries?: string[]; clip_queries?: string[] }>(
+      "You write search phrases for a free stock photo and video library (Pixabay and Pexels) for ONE business. Each phrase is 2 or 3 plain English words naming something a camera can see that belongs to THIS business: its own products, materials, craft or service in use, its customers in their real setting, or its workplace. For a software, service or marketing business use the people it helps at work, never screens, dashboards, logos, charts, text or abstract ideas (examples: shop owner laptop, cafe owner phone, team planning desk, founder relaxing, boutique counter). Never use people's names, brands, countries, cities or landmarks. Vary the phrases: different subjects, not rewordings.",
+      `${brandContext(brand as never)}\n${used.length ? `Phrases already used (do not repeat or reword): ${used.slice(0, 60).join(" | ")}\n` : ""}Return ${photos > 0 ? 6 : 0} photo_queries and ${clips > 0 ? 6 : 0} clip_queries.`,
+      { type: "object", properties: { photo_queries: { type: "array", items: { type: "string" } }, clip_queries: { type: "array", items: { type: "string" } } }, required: ["photo_queries", "clip_queries"], additionalProperties: false } as never,
+      { reasoningEffort: "low", maxTokens: 400 },
+    );
+    const clean = (l: string[] | undefined) => [...new Set((l ?? []).map((q) => queryFrom(String(q), 3)).filter((q) => q && subjectWords(q).length && !used.includes(q)))];
+    return { photo: clean(out.photo_queries), clip: clean(out.clip_queries) };
+  } catch (error) {
+    console.error("[stock-library] search plan failed", error);
+    return { photo: [], clip: [] };
+  }
+}
+
+export async function fillStockLibrary(
+  admin: Admin,
+  ctx: { userId: string; brandId: string; brand: unknown; budgetMs?: number },
+): Promise<FillResult> {
+  const photoTarget = Math.max(0, Math.min(120, Number(process.env["STOCK_LIBRARY_PHOTOS"] ?? 50) || 50));
+  const clipTarget = Math.max(0, Math.min(120, Number(process.env["STOCK_LIBRARY_CLIPS"] ?? 50) || 50));
+  const empty: FillResult = { photos: 0, clips: 0, savedPhotos: 0, savedClips: 0, done: true };
+  if (!stockEnabled()) return empty;
+  const started = Date.now();
+  const budget = ctx.budgetMs ?? 35_000;
+  const a = admin as unknown as SupabaseClient;
+  const bucket = admin.storage.from("content-media");
+  try {
+    let { photos, clips } = await stockCounts(a, ctx.brandId);
+    if (photos >= photoTarget && clips >= clipTarget) return { ...empty, photos, clips };
+    const { data: prior } = await a.from("brand_media").select("prompt, storage_path").eq("brand_id", ctx.brandId).in("source", STOCK_SOURCES).limit(800);
+    const rows = (prior ?? []) as Array<{ prompt: string | null; storage_path: string }>;
+    const usedQueries = [...new Set(rows.map((r) => String(r.prompt ?? "").toLowerCase()).filter(Boolean))];
+    const havePaths = new Set(rows.map((r) => r.storage_path));
+    const plan = await searchPlan(ctx.brand, usedQueries, photos < photoTarget ? 1 : 0, clips < clipTarget ? 1 : 0);
+    let savedPhotos = 0;
+    let savedClips = 0;
+    const out = () => Date.now() - started > budget;
+
+    const savePhoto = async (query: string) => {
+      const data = await pixabay("", { q: query, image_type: "photo", safesearch: "true", per_page: "30", min_width: "1000" });
+      const cands = (data?.hits ?? [])
+        .map((h) => ({ id: `${h["id"]}`, url: String(h["largeImageURL"] ?? h["webformatURL"] ?? ""), page: String(h["pageURL"] ?? ""), author: String(h["user"] ?? ""), tags: tagList(h), portrait: Number(h["imageHeight"]) > Number(h["imageWidth"]) }))
+        .filter((c) => c.url && c.tags.length && !BAD_TAGS.some((b) => c.tags.includes(b)) && !havePaths.has(`library/${ctx.userId}/${ctx.brandId}/photo-px${c.id}.jpg`))
+        .sort((x, y) => Number(y.portrait) - Number(x.portrait))
+        .slice(0, 14);
+      const pick = await approvedNumbers(ctx.brand, "photo", query, cands.map((c) => c.tags.join(", ")), Math.min(5, photoTarget - photos));
+      const got = await Promise.all(
+        pick.map(async (n) => {
+          const c = cands[n - 1]!;
+          const res = await fetch(c.url);
+          if (!res.ok) return false;
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          if (bytes.length > 8_000_000) return false;
+          const path = `library/${ctx.userId}/${ctx.brandId}/photo-px${c.id}.jpg`;
+          if ((await bucket.upload(path, bytes, { contentType: "image/jpeg", upsert: true })).error) return false;
+          const tags = extractTags(c.tags.join(" "));
+          const { error } = await a.from("brand_media").upsert(
+            { user_id: ctx.userId, brand_id: ctx.brandId, kind: "photo", aspect: "any", storage_path: path, prompt: query, tags: tags.length ? tags : extractTags(query), source: "pixabay", source_url: c.page, author: c.author, used_count: 0, last_used_at: NEVER_USED },
+            { onConflict: "storage_path" },
+          );
+          if (error) return false;
+          havePaths.add(path);
+          return true;
+        }),
+      );
+      const n = got.filter(Boolean).length;
+      photos += n;
+      savedPhotos += n;
+    };
+
+    const saveClip = async (query: string) => {
+      type Cand = { id: string; url: string; page: string; author: string; duration: number; tags: string[]; source: "pixabay" | "pexels" };
+      const cands: Cand[] = [];
+      const data = await pixabay("videos/", { q: query, video_type: "film", safesearch: "true", per_page: "20", min_height: "720" });
+      for (const h of data?.hits ?? []) {
+        const dur = Number(h["duration"]);
+        const tg = tagList(h);
+        const id = `${h["id"]}`;
+        if (!(dur >= 5 && dur <= 30) || !tg.length || BAD_TAGS.some((b) => tg.includes(b)) || havePaths.has(`library/${ctx.userId}/${ctx.brandId}/broll-${id}.mp4`)) continue;
+        const v = h["videos"] as Record<string, { url?: string; height?: number; size?: number }> | undefined;
+        const file = [v?.["large"], v?.["medium"], v?.["small"]].find((f) => f?.url && (f.height ?? 0) >= 720 && (f.size ?? 0) < 30_000_000);
+        if (file?.url) cands.push({ id, url: file.url, page: String(h["pageURL"] ?? ""), author: String(h["user"] ?? ""), duration: dur, tags: tg, source: "pixabay" });
+      }
+      for (const v of await pexelsVideos(query)) {
+        const dur = Number(v.duration);
+        const id = `pexels-${v.id}`;
+        const slug = slugWords(v.url ?? "");
+        if (!(dur >= 5 && dur <= 30) || !slug.length || havePaths.has(`library/${ctx.userId}/${ctx.brandId}/broll-${id}.mp4`)) continue;
+        const file = (v.video_files ?? []).filter((f) => f.file_type === "video/mp4" && f.link && (f.height ?? 0) > (f.width ?? 0) && (f.width ?? 0) <= 1080).sort((x, y) => (y.height ?? 0) - (x.height ?? 0))[0];
+        if (file?.link) cands.push({ id, url: file.link, page: v.url ?? "", author: v.user?.name ?? "", duration: dur, tags: slug, source: "pexels" });
+      }
+      const shortlist = cands.slice(0, 14);
+      const pick = await approvedNumbers(ctx.brand, "clip", query, shortlist.map((c) => c.tags.join(", ")), Math.min(3, clipTarget - clips));
+      const got = await Promise.all(
+        pick.map(async (n) => {
+          const c = shortlist[n - 1]!;
+          const res = await fetch(c.url);
+          if (!res.ok) return false;
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          if (bytes.length > 30_000_000) return false;
+          const path = `library/${ctx.userId}/${ctx.brandId}/broll-${c.id}.mp4`;
+          if ((await bucket.upload(path, bytes, { contentType: "video/mp4", upsert: true })).error) return false;
+          const tags = extractTags(c.tags.join(" "));
+          const { error } = await a.from("brand_media").upsert(
+            { user_id: ctx.userId, brand_id: ctx.brandId, kind: "broll", aspect: "any", storage_path: path, prompt: query, tags: tags.length ? tags : extractTags(query), source: c.source, source_url: c.page, author: c.author, duration_s: c.duration, used_count: 0, last_used_at: NEVER_USED },
+            { onConflict: "storage_path" },
+          );
+          if (error) return false;
+          havePaths.add(path);
+          return true;
+        }),
+      );
+      const n = got.filter(Boolean).length;
+      clips += n;
+      savedClips += n;
+    };
+
+    const rounds = Math.max(plan.photo.length, plan.clip.length);
+    for (let i = 0; i < rounds && !out(); i += 1) {
+      if (photos < photoTarget && plan.photo[i]) await savePhoto(plan.photo[i]!).catch((e) => console.error("[stock-library] photo round failed", e));
+      if (out()) break;
+      if (clips < clipTarget && plan.clip[i]) await saveClip(plan.clip[i]!).catch((e) => console.error("[stock-library] clip round failed", e));
+    }
+    console.log(`[stock-library] brand ${ctx.brandId}: +${savedPhotos} photos, +${savedClips} clips (now ${photos}/${photoTarget}, ${clips}/${clipTarget})`);
+    // done when full, or when a whole round found nothing new (the profile gives no more distinct subjects)
+    return { photos, clips, savedPhotos, savedClips, done: (photos >= photoTarget && clips >= clipTarget) || (savedPhotos + savedClips === 0 && !out()) };
+  } catch (error) {
+    console.error("[stock-library] fill failed", error);
+    return empty;
+  }
+}

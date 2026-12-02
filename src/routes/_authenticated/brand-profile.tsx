@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileText, Loader2, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { refreshBrandPlaybook } from "@/lib/brand-brain.functions";
+import { refreshBrandPlaybook, fillBrandStockLibrary } from "@/lib/brand-brain.functions";
 import {
   getBrandLogoUrl,
   listBrandAssets,
@@ -569,6 +569,19 @@ function BrandProfilePage() {
       toast.success("Brand profile saved — future content will use it");
       // Rebuild this brand's playbook in the background (generation also does it if this fails).
       void refreshBrandPlaybook({ data: { brandId: saved.id } }).catch(() => undefined);
+      // Collect this brand's own library in the background: up to 50 relevant photos and 50 relevant clips, in short rounds.
+      void (async () => {
+        let last: { photos: number; clips: number; savedPhotos: number; savedClips: number } | null = null;
+        let any = 0;
+        for (let round = 0; round < 8; round += 1) {
+          const r = await fillBrandStockLibrary({ data: { brandId: saved.id } }).catch(() => null);
+          if (!r || !r.ok) break;
+          last = r;
+          any += r.savedPhotos + r.savedClips;
+          if (r.done) break;
+        }
+        if (last && any > 0) toast.success(`Brand library ready: ${last.photos} photos and ${last.clips} clips saved for your content`);
+      })();
       if (isAgency) {
         setActiveBrandId(saved.id);
         queryClient.invalidateQueries({ queryKey: ["agency-brands"] });

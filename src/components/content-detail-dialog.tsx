@@ -370,7 +370,7 @@ export function ContentDetailDialog({
         {item.caption && (
           <div className="rounded-xl border border-border p-4">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Caption</p>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{linkify(withContact(item.caption, { website: brandContact.data?.website, whatsapp: brandContact.data?.whatsapp, ...(typeof window !== "undefined" && item.id ? { track: { base: window.location.origin, itemId: String(item.id) } } : {}) }, item.type))}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{linkify(withContact(item.caption, { website: brandContact.data?.website, whatsapp: brandContact.data?.whatsapp, ...(typeof window !== "undefined" && item.id ? { track: { base: (import.meta.env["VITE_TRACK_LINK_BASE"] as string | undefined) || window.location.origin, itemId: String(item.id) } } : {}) }, item.type))}</p>
             {item.hashtags && <p className="mt-2 text-sm text-primary">{item.hashtags}</p>}
           </div>
         )}

@@ -61,7 +61,7 @@ export async function publishItemToChannels(
     const br = brandRow as { website?: string | null; whatsapp_number?: string | null } | null;
     // Links go through the tap counter (/r/<code>) so LOVIZA can learn which posts bring visits and WhatsApp enquiries.
     const tracked = (process.env["TRACKED_LINKS"] ?? "on").trim().toLowerCase() !== "off" && Boolean(item.id);
-    const base = (process.env["PUBLIC_APP_URL"] ?? "https://app.loviza.click").replace(/\/$/, "");
+    const base = (process.env["TRACK_LINK_BASE"] ?? process.env["PUBLIC_APP_URL"] ?? "https://app.loviza.click").replace(/\/$/, "");
     if (br) {
       item.caption = withContact(
         item.caption,

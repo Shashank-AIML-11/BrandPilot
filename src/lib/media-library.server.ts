@@ -56,12 +56,12 @@ export async function findMatch(admin: Admin, ctx: MediaContext, tags: string[])
   const a = admin as unknown as SupabaseClient;
   let q = a
     .from("brand_media")
-    .select("id, storage_path, tags, used_count, last_used_at")
+    .select("id, storage_path, tags, used_count, last_used_at, source")
     .eq("user_id", ctx.userId)
     .eq("kind", ctx.kind)
-    .eq("aspect", ctx.aspect)
+    .in("aspect", [ctx.aspect, "any"]) // stock photos and clips are saved once, uncropped, and cut to size when used
     .order("last_used_at", { ascending: false })
-    .limit(120);
+    .limit(400);
   q = ctx.brandId ? q.eq("brand_id", ctx.brandId) : q.is("brand_id", null);
   const { data, error } = await q;
   if (error || !data) return null;
@@ -70,13 +70,18 @@ export async function findMatch(admin: Admin, ctx: MediaContext, tags: string[])
   const cooldownMs = envNum("MEDIA_REUSE_COOLDOWN_DAYS", 6) * 86_400_000;
   const now = Date.now();
   let best: { row: (typeof data)[number]; score: number } | null = null;
-  for (const row of data as Array<{ id: string; storage_path: string; tags: string[]; used_count: number; last_used_at: string }>) {
+  for (const row of data as Array<{ id: string; storage_path: string; tags: string[]; used_count: number; last_used_at: string; source?: string | null }>) {
     if (now - new Date(row.last_used_at).getTime() < cooldownMs) continue; // keep the feed varied
     const rowTags = row.tags ?? [];
     const shared = rowTags.filter((t) => tags.includes(t)).length;
     const union = new Set([...rowTags, ...tags]).size;
     const need = Math.min(minMatch, tags.length, rowTags.length);
-    if (need === 0 || shared < need || shared / union < 0.4) continue;
+    // A stock item has only a handful of tags while a post idea has many, so for stock the test is how much of the
+    // ITEM'S own description the idea covers (at least 2 tags and a third of them), not overlap against the whole idea.
+    const stock = row.source === "pixabay" || row.source === "pexels";
+    if (stock) {
+      if (shared < Math.min(2, rowTags.length) || shared / Math.max(1, rowTags.length) < 0.34) continue;
+    } else if (need === 0 || shared < need || shared / union < 0.4) continue;
     const score = shared - row.used_count * 0.01;
     if (!best || score > best.score) best = { row: row as never, score };
   }

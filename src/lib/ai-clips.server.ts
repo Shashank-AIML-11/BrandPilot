@@ -28,6 +28,15 @@ async function signed(admin: SupabaseClient, path: string) {
   return (await admin.storage.from("content-media").createSignedUrl(path, 60 * 60 * 6)).data?.signedUrl ?? null;
 }
 
+async function isRootUser(a: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const { data } = await a.from("user_roles").select("role").eq("user_id", userId).eq("role", "root").limit(1);
+    return (data?.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** A clip the brand already owns that fits this scene (AI or stock). Reuse ignores the usual cooldown: these are expensive to make. */
 export async function storedAiClip(admin: unknown, ctx: Ctx, exclude?: Set<string>): Promise<{ url: string; path: string } | null> {
   if (!ctx.brandId) return null;
@@ -62,10 +71,14 @@ export async function makeAiClip(admin: unknown, ctx: Ctx, exclude?: Set<string>
   if (!aiClipsEnabled() || !ctx.brandId) return null;
   try {
     const a = admin as SupabaseClient;
-    const perWeek = Math.max(0, Number(process.env["VEO_CLIPS_PER_WEEK"] ?? 1) || 0);
-    const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-    const { count } = await a.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brandId).eq("source", "veo").gte("created_at", since);
-    if ((count ?? 0) >= perWeek) return null;
+    // Root accounts have no weekly limit (the daily fal video cap still applies). Everyone else: VEO_CLIPS_PER_WEEK.
+    const root = (process.env["VEO_UNLIMITED_ROOT"] ?? "on").trim().toLowerCase() !== "off" && (await isRootUser(a, ctx.userId));
+    if (!root) {
+      const perWeek = Math.max(0, Number(process.env["VEO_CLIPS_PER_WEEK"] ?? 1) || 0);
+      const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      const { count } = await a.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brandId).eq("source", "veo").gte("created_at", since);
+      if ((count ?? 0) >= perWeek) return null;
+    }
 
     const { createVideoJob, getVideoJob, downloadVideoBytes } = await import("@/lib/ai.server");
     const b = ctx.brand ?? {};

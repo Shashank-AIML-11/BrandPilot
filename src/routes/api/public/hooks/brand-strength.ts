@@ -21,9 +21,28 @@ async function run(request: Request) {
         console.error("[brand-strength]", e);
       }
     }
+    // Daily growth step: top up the last 7 days of every connected channel, then recompute each brand's assessment.
+    let grown = 0;
+    try {
+      const { importHistory } = await import("@/lib/history-import.server");
+      const { ensureGrowthPlan } = await import("@/lib/growth-plan.server");
+      const { data: planned } = await admin.from("brand_growth_plans").select("brand_id, user_id").limit(2000);
+      for (const p of (planned ?? []) as Array<{ brand_id: string; user_id: string }>) {
+        try {
+          await importHistory(admin, p.user_id, p.brand_id, { days: 7 });
+          const { data: b } = await admin.from("brand_profiles").select("*").eq("id", p.brand_id).maybeSingle();
+          if (b) await ensureGrowthPlan(admin, b as never);
+          grown += 1;
+        } catch (e) {
+          console.error("[daily-growth]", e);
+        }
+      }
+    } catch (e) {
+      console.error("[daily-growth]", e);
+    }
     const { refreshIndustryPatterns } = await import("@/lib/industry-learning.server");
     const patterns = await refreshIndustryPatterns(admin);
-    return Response.json({ success: true, snapshots, failed, ...patterns });
+    return Response.json({ success: true, snapshots, failed, grown, ...patterns });
   } catch (error) {
     console.error("[brand-strength]", error);
     return Response.json({ success: false, error: error instanceof Error ? error.message : "failed" }, { status: 500 });

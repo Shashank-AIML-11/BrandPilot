@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getBrandStrength } from "@/lib/brand-strength.functions";
 import { useBrandScope } from "@/lib/brand-scope";
+import { LeadsCard } from "@/components/leads-card";
 
 export const Route = createFileRoute("/_authenticated/brand-strength")({
   head: () => ({ meta: [{ title: "Brand Strength — LOVIZA" }] }),
@@ -94,6 +95,7 @@ function BrandStrength() {
               ))}
             </ul>
           </section>
+          <LeadsCard brandId={scope.brandId ?? null} />
         </>
       ) : null}
     </div>

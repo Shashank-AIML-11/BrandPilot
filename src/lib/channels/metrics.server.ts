@@ -269,7 +269,7 @@ async function measurePinterest(conn: LiveConnection, externalId: string): Promi
   };
 }
 
-const MEASURERS: Record<string, (conn: LiveConnection, externalId: string) => Promise<Measured>> = {
+export const MEASURERS: Record<string, (conn: LiveConnection, externalId: string) => Promise<Measured>> = {
   LinkedIn: measureLinkedIn,
   Facebook: measureFacebook,
   Instagram: measureInstagram,

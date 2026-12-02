@@ -67,19 +67,22 @@ ${SAFETY_RULES}`;
 
 export async function assess(admin: Admin, userId: string, brand: BrandLike): Promise<Assessment> {
   const brandId = String(brand.id);
+  const { historyDigest } = await import("@/lib/history-import.server");
+  const history = await historyDigest(admin, brandId).catch(() => ({ text: "", total: 0 }));
   const [{ count }, strength, digest] = await Promise.all([
     admin.from("content_items").select("id", { count: "exact", head: true }).eq("brand_id", brandId).eq("status", "posted"),
     computeStrength(admin, userId, brandId).catch(() => null),
     knowledgeDigest(admin as never, brandId).catch(() => ""),
   ]);
   const byKey = (k: string) => strength?.components.find((c) => c.key === k)?.value ?? 0;
-  return assessmentFrom({
-    postedTotal: count ?? 0,
+  const a = assessmentFrom({
+    postedTotal: (count ?? 0) + history.total,
     hasDocuments: String(digest ?? "").trim().length > 40,
     hasWebsite: String(brand.website ?? "").trim().length > 3,
     strength: strength ? { profile: byKey("profile"), consistency: byKey("consistency"), reach: byKey("reach"), engagement: byKey("engagement"), customers: byKey("customers") } : null,
     score: strength?.score ?? null,
   });
+  return { ...a, assessedOn: new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10) } as Assessment;
 }
 
 function prompt(brand: BrandLike, a: Assessment, knowledge: string, results: string): string {
@@ -116,12 +119,28 @@ export async function ensureGrowthPlan(admin: Admin, brand: BrandLike): Promise<
     const stamp = brand.updated_at ?? null;
     const age = row?.built_on ? Math.floor((Date.parse(today) - Date.parse(row.built_on)) / 86_400_000) : 999;
     const profileChanged = !!stamp && !!row?.source_updated_at && new Date(row.source_updated_at).getTime() < new Date(stamp).getTime();
-    if (valid(row?.plan) && row?.assessment && age < 7 && !profileChanged) return { plan: row.plan, assessment: row.assessment, builtOn: row.built_on ?? today };
+    // Brands that connected a channel before joining: bring in their last 90 days once, before the first plan is written.
+    try { const { importIfNeeded } = await import("@/lib/history-import.server"); await importIfNeeded(admin, brand.user_id, brand.id); } catch (e) { console.error("[growth] history import skipped", e); }
+    if (valid(row?.plan) && row?.assessment && age < 7 && !profileChanged) {
+      // The plan holds for a week, but the assessment (stage, weak spots, funnel mix) is recomputed every day from the latest numbers.
+      if (row.assessment.assessedOn === today) return { plan: row.plan, assessment: row.assessment, builtOn: row.built_on ?? today };
+      const fresh = await assess(admin, brand.user_id, brand);
+      await admin.from("brand_growth_plans").update({ assessment: fresh, updated_at: new Date().toISOString() }).eq("brand_id", brand.id);
+      return { plan: row.plan, assessment: fresh, builtOn: row.built_on ?? today };
+    }
 
     const a = await assess(admin, brand.user_id, brand);
     const knowledge = await knowledgeDigest(admin as never, brand.id).catch(() => "");
     const { data: strat } = await admin.from("content_strategies").select("*").eq("brand_id", brand.id).order("created_at", { ascending: false }).limit(1);
-    const results = (strat as Array<Record<string, unknown>> | null)?.[0] ? `\nLatest measured findings for this brand: ${JSON.stringify((strat as Array<Record<string, unknown>>)[0]).slice(0, 1500)}\n` : "";
+    const { historyDigest } = await import("@/lib/history-import.server");
+    const past = await historyDigest(admin, brand.id).catch(() => ({ text: "", total: 0 }));
+    const { competitorBrief } = await import("@/lib/competitor-intel.server");
+    const compete = await competitorBrief(brand);
+    const { data: leadRows } = await admin.from("brand_leads").select("status, source, value_inr").eq("brand_id", brand.id).gte("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString());
+    const L = (leadRows ?? []) as Array<{ status: string; source: string; value_inr: number | null }>;
+    const sales = L.length ? `\nENQUIRIES AND SALES LOGGED BY THE OWNER (last 90 days): ${L.length} enquiries, ${L.filter((l) => l.status === "won").length} won, ₹${L.filter((l) => l.status === "won").reduce((a, l) => a + Number(l.value_inr ?? 0), 0)} won. Sources: ${[...new Set(L.map((l) => l.source))].join(", ")}.\n` : "";
+    const latest = (strat as Array<Record<string, unknown>> | null)?.[0];
+    const results = past.text + compete + sales + (latest ? `\nLatest measured findings for this brand: ${JSON.stringify(latest).slice(0, 1500)}\n` : "");
     const raw = await chatJSON<Partial<GrowthPlan>>(SYSTEM, prompt(brand, a, knowledge, results), SCHEMA as never, strategyChatOptions());
     if (!valid(raw)) throw new Error("the growth plan came back without weeks");
     const { error } = await admin.from("brand_growth_plans").upsert(

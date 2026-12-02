@@ -30,6 +30,8 @@ export interface Assessment {
   focus: string[];
   mix: Record<Stage, number>;
   score: number | null;
+  /** India date the assessment was last recomputed (daily). */
+  assessedOn?: string;
 }
 
 const BASE_MIX: Record<BrandStage, Record<Stage, number>> = {

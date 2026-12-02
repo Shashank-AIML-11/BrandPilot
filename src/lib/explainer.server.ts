@@ -379,6 +379,16 @@ export async function prepareScenes(
   const direction = await styleDirection(admin, input);
   const colors = { primary: cleanColor(input.colors?.primary, "#4f46e5"), accent: cleanColor(input.colors?.accent, "#f59e0b") };
 
+  // The Growth Plan decided this piece's funnel stage and topic; the reel must be written for them.
+  let funnel = "";
+  try {
+    const { data: sm } = await admin.from("content_items").select("style_meta" as never).eq("id", input.item.id).maybeSingle();
+    const meta = ((sm as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
+    const stage = typeof meta["growth_stage"] === "string" ? String(meta["growth_stage"]) : "";
+    const { STAGE_INFO } = await import("@/lib/growth-plan");
+    const info = (STAGE_INFO as Record<string, { label: string; job: string; cta: string }>)[stage];
+    if (info) funnel = `Funnel stage for this video: ${info.label}. ${info.job} Next step to end on: ${info.cta}${meta["growth_topic"] ? `\nTopic to build the video around: ${String(meta["growth_topic"])}` : ""}\nNever state how many features, templates or content types the product has unless that exact number is in the brand information.\n`;
+  } catch { /* the video is still written without it */ }
   try {
     const [{ chatJSON }, { brandContext }] = await Promise.all([import("@/lib/ai.server"), import("@/lib/content.server")]);
     const plan = explainerPlan(input);
@@ -392,7 +402,7 @@ Draft script: ${videoScript}
 Selling points to use: ${plan.points.join(" | ")}
 Call to action: ${plan.cta}
 Brand website: ${input.website}
-
+${funnel}
 The whole video must be ${maxSeconds()} seconds or less when spoken aloud. That means the TOTAL of all "voice" lines is at most ${budget} words and every voice line is a COMPLETE sentence of at most 13 words (never a fragment that depends on the next line).
 ${recent ? `Recent videos for this brand already used these hooks, so open differently: ${recent}\n` : ""}${direction}${REEL_PLAYBOOK}
 Write exactly ${count} scenes. Scene 1 is a hook that stops the scroll (a problem the audience feels). The middle scenes each teach ONE concrete thing about THIS brand using its own products, services and words. The last scene is the call to action naming ${input.brandName} (layout "cta_end").

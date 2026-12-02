@@ -338,6 +338,10 @@ export const generateMediaBatch =
                           } catch (falError) {
                             // fal switched off or over its daily limit: a plain brand-colour background, text is designed on top.
                             if (!/limit reached|not configured|switched off/i.test(String(falError instanceof Error ? falError.message : falError))) throw falError;
+                            // First choice: a photo already generated and stored for THIS brand.
+                            const { bestStoredPhoto } = await import("@/lib/media-library.server");
+                            const stored = await bestStoredPhoto(libAdmin as never, { userId: context.userId, brandId: item.brand_id ?? null, kind: "photo", aspect: itemAspect, text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}` });
+                            if (stored) return stored;
                             const { solidPng } = await import("@/lib/solid-png");
                             const colors = (brandFor(item.brand_id) as { brand_colors?: { primary?: string; secondary?: string } | null } | null)?.brand_colors;
                             return solidPng(colors?.secondary || colors?.primary || "#0f172a", 1080, 1350);
@@ -347,6 +351,9 @@ export const generateMediaBatch =
                     ).bytes;
                   } else {
                     bytes = await generateImageBytes(itemPrompt, itemAspect);
+                    const { saveToLibrary } = await import("@/lib/media-library.server");
+                    const { supabaseAdmin: keepAdmin } = await import("@/integrations/supabase/client.server");
+                    await saveToLibrary(keepAdmin as never, { userId: context.userId, brandId: item.brand_id ?? null, kind: "photo", aspect: itemAspect, text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}` }, bytes);
                   }
 
                   const path = `${context.userId}/${item.id}.png`;
@@ -528,6 +535,11 @@ export const generateItemImage =
             ),
             aspectForType(item.type),
           );
+        {
+          const { saveToLibrary } = await import("@/lib/media-library.server");
+          const { supabaseAdmin: keepAdmin } = await import("@/integrations/supabase/client.server");
+          await saveToLibrary(keepAdmin as never, { userId: context.userId, brandId: item.brand_id ?? null, kind: "photo", aspect: aspectForType(item.type), text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}` }, bytes);
+        }
 
         const path = `${context.userId}/${item.id}.png`;
 

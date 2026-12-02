@@ -83,6 +83,46 @@ export async function findMatch(admin: Admin, ctx: MediaContext, tags: string[])
   return best?.row ?? null;
 }
 
+/** Keeps an already-generated image in the brand's library for reuse (used where an image is made outside reuseOrGenerate). */
+export async function saveToLibrary(admin: Admin, ctx: MediaContext, bytes: Uint8Array): Promise<void> {
+  try {
+    const a = admin as unknown as SupabaseClient;
+    const path = `library/${ctx.userId}/${ctx.brandId ?? "none"}/${ctx.kind}-${crypto.randomUUID()}.png`;
+    const up = await admin.storage.from("content-media").upload(path, bytes, { contentType: "image/png", upsert: true });
+    if (up.error) return;
+    await a.from("brand_media").insert({ user_id: ctx.userId, brand_id: ctx.brandId, kind: ctx.kind, aspect: ctx.aspect, storage_path: path, prompt: ctx.text.slice(0, 500), tags: extractTags(ctx.text) });
+  } catch (error) {
+    console.error("[media] could not save to the library", error);
+  }
+}
+
+/**
+ * When no new image can be made (fal off or at its limit), the best stored photo of THIS brand: closest tag
+ * match first, then the one used least recently. Ignores the usual reuse cooldown. Null if the brand has none.
+ */
+export async function bestStoredPhoto(admin: Admin, ctx: MediaContext): Promise<Uint8Array | null> {
+  try {
+    const a = admin as unknown as SupabaseClient;
+    let q = a.from("brand_media").select("id, storage_path, tags, used_count, last_used_at").eq("user_id", ctx.userId).eq("kind", "photo").order("last_used_at", { ascending: true }).limit(150);
+    q = ctx.brandId ? q.eq("brand_id", ctx.brandId) : q.is("brand_id", null);
+    const { data } = await q;
+    const want = extractTags(ctx.text);
+    const rows = ((data ?? []) as Array<{ id: string; storage_path: string; tags: string[] | null; used_count: number }>)
+      .map((r, i) => ({ r, score: (r.tags ?? []).filter((t) => want.includes(t)).length * 10 - i * 0.01 }))
+      .sort((x, y) => y.score - x.score);
+    for (const { r } of rows.slice(0, 5)) {
+      const file = await admin.storage.from("content-media").download(r.storage_path);
+      if (file.error || !file.data) continue;
+      await a.from("brand_media").update({ used_count: (r.used_count ?? 1) + 1, last_used_at: new Date().toISOString() }).eq("id", r.id);
+      return new Uint8Array(await file.data.arrayBuffer());
+    }
+    return null;
+  } catch (error) {
+    console.error("[media] stored photo lookup failed", error);
+    return null;
+  }
+}
+
 /**
  * Returns an image for this context: a stored one when a close match exists, otherwise a freshly
  * generated one (which is then stored for the future).

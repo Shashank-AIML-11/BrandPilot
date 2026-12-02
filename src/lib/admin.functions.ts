@@ -701,3 +701,50 @@ export const getApiCosts = createServerFn({ method: "POST" })
     const brands = [...per.entries()].map(([id, a]) => ({ id, name: id === "none" ? "Not linked to a brand (before tracking, or shared work)" : names.get(id) ?? "Deleted brand", ...a })).sort((x, y) => y.all - x.all);
     return { brands, total, providers, since: rows.length ? rows[rows.length - 1]!.created_at : null };
   });
+
+const COST_DAYS = [7, 14, 30, 90] as const;
+
+/** Daily cost per API (IST days) for one brand or all brands, plus the list of brands for the dropdown. */
+export const getCostSeries = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ brandId: z.string().uuid().nullable().optional(), days: z.number().int().min(1).max(365).optional() }).parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { costOf, PROVIDER } = await import("@/lib/api-costs");
+    const days = data.days ?? COST_DAYS[2];
+    const istDay = (iso: string | number) => new Date((typeof iso === "number" ? iso : Date.parse(iso)) + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    const dayList: string[] = [];
+    for (let i = days - 1; i >= 0; i -= 1) dayList.push(istDay(Date.now() - i * 86_400_000));
+    const since = new Date(Date.now() - (days + 1) * 86_400_000).toISOString();
+    type Row = { kind: string; units: number | null; cost_usd: number | null; created_at: string };
+    const rows: Row[] = [];
+    for (let from = 0; from < 100000; from += 1000) {
+      let q = supabaseAdmin.from("ai_usage" as never).select("kind, units, cost_usd, created_at").gte("created_at", since).order("created_at", { ascending: true }).range(from, from + 999);
+      if (data.brandId) q = q.eq("brand_id", data.brandId);
+      const { data: page } = await q;
+      const list = (page ?? []) as unknown as Row[];
+      rows.push(...list);
+      if (list.length < 1000) break;
+    }
+    const apis = ["fal (images)", "fal (video)", "Shotstack", "HeyGen", "Text AI", "Stock (free)"];
+    const cost: Record<string, Record<string, number>> = {};
+    const calls: Record<string, Record<string, number>> = {};
+    for (const a of apis) { cost[a] = {}; calls[a] = {}; }
+    for (const r of rows) {
+      const api = PROVIDER[r.kind as keyof typeof PROVIDER] ?? "Text AI";
+      const d = istDay(r.created_at);
+      if (!dayList.includes(d)) continue;
+      cost[api] ??= {}; calls[api] ??= {};
+      cost[api]![d] = (cost[api]![d] ?? 0) + (r.cost_usd ?? costOf(r.kind, r.units));
+      calls[api]![d] = (calls[api]![d] ?? 0) + 1;
+    }
+    const { data: brands } = await supabaseAdmin.from("brand_profiles").select("id, business_name").order("business_name", { ascending: true }).limit(500);
+    return {
+      days: dayList,
+      apis,
+      cost,
+      calls,
+      brands: ((brands ?? []) as Array<{ id: string; business_name: string | null }>).map((b) => ({ id: b.id, name: b.business_name || "Unnamed" })),
+    };
+  });

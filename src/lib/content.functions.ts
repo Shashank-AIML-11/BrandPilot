@@ -333,7 +333,15 @@ export const generateMediaBatch =
                             const free = await stockPostPhoto(`${item.title ?? ""} ${item.image_prompt ?? ""}`, b);
                             if (free) return free;
                           }
-                          return generateImageBytes(itemPrompt, itemAspect);
+                          try {
+                            return await generateImageBytes(itemPrompt, itemAspect);
+                          } catch (falError) {
+                            // fal switched off or over its daily limit: a plain brand-colour background, text is designed on top.
+                            if (!/limit reached|not configured|switched off/i.test(String(falError instanceof Error ? falError.message : falError))) throw falError;
+                            const { solidPng } = await import("@/lib/solid-png");
+                            const colors = (brandFor(item.brand_id) as { brand_colors?: { primary?: string; secondary?: string } | null } | null)?.brand_colors;
+                            return solidPng(colors?.secondary || colors?.primary || "#0f172a", 1080, 1350);
+                          }
                         },
                       )
                     ).bytes;

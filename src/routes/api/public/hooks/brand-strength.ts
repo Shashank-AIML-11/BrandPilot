@@ -40,9 +40,29 @@ async function run(request: Request) {
     } catch (e) {
       console.error("[daily-growth]", e);
     }
+    // Footage catch-up: brands whose library is still thin get relevant free clips (a few brands per run, so it spreads over days).
+    let stocked = 0;
+    try {
+      const { prefetchFootage } = await import("@/lib/stock-media.server");
+      const { ensurePlaybook } = await import("@/lib/playbook.server");
+      const { data: all } = await admin.from("brand_profiles").select("*").limit(500);
+      for (const b of (all ?? []) as Array<Record<string, unknown> & { id: string; user_id: string }>) {
+        if (stocked >= 4) break;
+        const { count } = await admin.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", b.id).eq("kind", "broll");
+        if ((count ?? 0) >= 12 || !b["business_name"]) continue;
+        const pb = await ensurePlaybook(admin, b as never);
+        const own = String(b["products_services"] ?? "").split(/[,;\n]/).map((s) => s.trim()).filter((s) => s.length > 3).slice(0, 4);
+        const subjects = [...(pb?.photo_subjects ?? []), ...own];
+        if (!subjects.length) continue;
+        await prefetchFootage(admin as never, { userId: b.user_id, brandId: b.id, subjects });
+        stocked += 1;
+      }
+    } catch (e) {
+      console.error("[footage-catchup]", e);
+    }
     const { refreshIndustryPatterns } = await import("@/lib/industry-learning.server");
     const patterns = await refreshIndustryPatterns(admin);
-    return Response.json({ success: true, snapshots, failed, grown, ...patterns });
+    return Response.json({ success: true, snapshots, failed, grown, stocked, ...patterns });
   } catch (error) {
     console.error("[brand-strength]", error);
     return Response.json({ success: false, error: error instanceof Error ? error.message : "failed" }, { status: 500 });

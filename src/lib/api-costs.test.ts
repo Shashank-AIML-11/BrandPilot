@@ -8,3 +8,7 @@ describe("api costs", () => {
   it("stock is free", () => expect(costOf("pixabay_call")).toBe(0));
   it("prices tokens", () => expect(llmCost(10000, 2000)).toBeGreaterThan(0));
 });
+import { solidPng } from "./solid-png";
+describe("solidPng", () => {
+  it("makes a PNG", () => expect(solidPng("#112233", 4, 4)[0]).toBe(0x89));
+});

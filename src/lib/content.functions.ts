@@ -121,8 +121,9 @@ export const generateWeek = createServerFn({
     // What the brand uploaded (strategy documents, product photos) and the Brand Brain has read.
     const { knowledgeContext } = await import("@/lib/brand-knowledge.server");
     const knowledge = await knowledgeContext(supabaseAdmin, brand.id);
-    const { ensureGrowthPlan, growthContext } = await import("@/lib/growth-plan.server");
+    const { ensureGrowthPlan, growthContext, annotateStyles } = await import("@/lib/growth-plan.server");
     const growth = await ensureGrowthPlan(supabaseAdmin, brand as never);
+    annotateStyles(brainPlan, growth, brainSlots);
     const brainContext = playbookContext(playbook) + knowledge + varietyContext(playbook, brainPlan, brainSlots) + growthContext(growth, brainSlots);
 
     const result =

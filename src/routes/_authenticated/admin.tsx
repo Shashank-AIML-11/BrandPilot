@@ -24,6 +24,7 @@ import { AdminAutomation } from "@/components/admin-automation";
 import { AdminQuality } from "@/components/admin-quality";
 import { AdminBrain } from "@/components/admin-brain";
 import { AdminReadiness } from "@/components/admin-readiness";
+import { AdminGrowthPlan } from "@/components/admin-growth-plan";
 import {
   Table,
   TableHeader,
@@ -151,6 +152,7 @@ function AdminPage() {
             {data.isRoot && <TabsTrigger value="affiliates">Affiliates</TabsTrigger>}
             <TabsTrigger value="automation">Automation</TabsTrigger>
             <TabsTrigger value="brain">Brain</TabsTrigger>
+            <TabsTrigger value="growth">Growth Plan</TabsTrigger>
             <TabsTrigger value="readiness">Readiness</TabsTrigger>
           </TabsList>
         </div>
@@ -418,6 +420,10 @@ function AdminPage() {
         <TabsContent value="brain" className="pt-4">
           <AdminQuality />
           <AdminBrain />
+        </TabsContent>
+
+        <TabsContent value="growth" className="pt-4">
+          <AdminGrowthPlan />
         </TabsContent>
 
         <TabsContent value="readiness" className="pt-4">

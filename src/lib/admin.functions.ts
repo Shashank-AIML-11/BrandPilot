@@ -609,3 +609,48 @@ export const getQualityStats = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return summarizeQuality((data ?? []) as unknown as Array<{ created_at: string; style_meta: unknown }>);
   });
+
+/** Growth Plan per brand: the stored plan and assessment, Brand Strength baseline and latest, and the real funnel mix of generated posts. */
+export const getGrowthPlans = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ search: z.string().max(80).optional() }).parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin.from("brand_profiles").select("id, business_name, industry, updated_at").order("updated_at", { ascending: false }).limit(12);
+    if (data.search?.trim()) q = q.ilike("business_name", `%${data.search.trim()}%`);
+    const { data: brands } = await q;
+    const since = new Date(Date.now() - 28 * 86_400_000).toISOString();
+    const out = [];
+    for (const b of (brands ?? []) as Array<{ id: string; business_name: string | null; industry: string | null }>) {
+      const [gp, snaps, items] = await Promise.all([
+        supabaseAdmin.from("brand_growth_plans" as never).select("plan, assessment, built_on, updated_at").eq("brand_id", b.id).maybeSingle(),
+        supabaseAdmin.from("brand_strength_snapshots" as never).select("score, snapshot_date, is_baseline").eq("brand_id", b.id).order("snapshot_date", { ascending: true }),
+        supabaseAdmin.from("content_items").select("style_meta").eq("brand_id", b.id).gte("created_at", since),
+      ]);
+      const stages: Record<string, number> = { reach: 0, trust: 0, consider: 0, convert: 0 };
+      let tagged = 0;
+      let total = 0;
+      for (const r of (items.data ?? []) as unknown as Array<{ style_meta: Record<string, unknown> | null }>) {
+        total += 1;
+        const st = r.style_meta?.["growth_stage"];
+        if (typeof st === "string" && st in stages) { stages[st] = (stages[st] ?? 0) + 1; tagged += 1; }
+      }
+      const s = (snaps.data ?? []) as unknown as Array<{ score: number; snapshot_date: string }>;
+      const row = gp.data as unknown as { plan: unknown; assessment: unknown; built_on: string; updated_at: string } | null;
+      out.push({
+        id: b.id,
+        name: b.business_name ?? "",
+        industry: b.industry ?? "",
+        plan: row?.plan ?? null,
+        assessment: row?.assessment ?? null,
+        builtOn: row?.built_on ?? null,
+        baseline: s[0] ?? null,
+        latest: s.length ? s[s.length - 1]! : null,
+        stages,
+        tagged,
+        total,
+      });
+    }
+    return { brands: out };
+  });

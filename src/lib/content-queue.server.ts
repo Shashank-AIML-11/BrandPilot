@@ -177,8 +177,9 @@ async function runJob(admin: AdminClient, job: JobRow) {
     const campaign = campaignOf(job.content_plan);
     const campaignAutopost =
       (job.content_plan as unknown as Record<string, unknown> | null)?.[`${CAMPAIGN_KEY}_autopost`] !== false;
-    const { ensureGrowthPlan, growthContext } = await import("@/lib/growth-plan.server");
+    const { ensureGrowthPlan, growthContext, annotateStyles } = await import("@/lib/growth-plan.server");
     const growth = await ensureGrowthPlan(admin, brand as never);
+    annotateStyles(brainPlan, growth, brainSlots);
     const brainContext =
       playbookContext(playbook) + knowledge + varietyContext(playbook, brainPlan, brainSlots) + growthContext(growth, brainSlots) + campaignContext(campaign, batchDates);
 

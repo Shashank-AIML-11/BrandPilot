@@ -137,13 +137,27 @@ export async function ensureGrowthPlan(admin: Admin, brand: BrandLike): Promise<
   }
 }
 
+function picksFor(g: { plan: GrowthPlan; assessment: Assessment; builtOn: string }, slots: SlotRef[]) {
+  const week = g.plan.weeks[weekIndexFor(g.builtOn, [...slots].sort((x, y) => x.date.localeCompare(y.date))[0]!.date, g.plan.weeks.length)]!;
+  const stages = assignStages(slots, g.assessment.mix);
+  return { week, picks: assignTopics(slots, stages, week.topics) };
+}
+
+/** Records each piece's funnel stage and topic on its stored style, so the admin tab can show the real mix. */
+export function annotateStyles(styles: Map<string, any> | null, g: { plan: GrowthPlan; assessment: Assessment; builtOn: string } | null, slots: SlotRef[]): void {
+  if (!styles || !g || !slots.length) return;
+  for (const p of picksFor(g, slots).picks) {
+    const key = `${p.slot.date}|${p.slot.type}|${p.slot.index}`;
+    const meta = styles.get(key);
+    if (meta && typeof meta === "object") styles.set(key, { ...meta, growth_stage: p.stage, growth_topic: p.topic ?? undefined });
+  }
+}
+
 /** Prompt block: the brand's positioning, this week's theme and goal, and a stage + topic for every slot. */
 export function growthContext(g: { plan: GrowthPlan; assessment: Assessment; builtOn: string } | null, slots: SlotRef[]): string {
   if (!g || !slots.length) return "";
   const { plan, assessment: a } = g;
-  const week = plan.weeks[weekIndexFor(g.builtOn, [...slots].sort((x, y) => x.date.localeCompare(y.date))[0]!.date, plan.weeks.length)]!;
-  const stages = assignStages(slots, a.mix);
-  const picks = assignTopics(slots, stages, week.topics);
+  const { week, picks } = picksFor(g, slots);
   const lines = picks.map((p) => `- ${p.slot.date} ${p.slot.type} #${p.slot.index + 1}: ${STAGE_INFO[p.stage].label}${p.topic ? ` | topic: ${p.topic}` : ""} | next step: ${STAGE_INFO[p.stage].cta}`);
   return `
 

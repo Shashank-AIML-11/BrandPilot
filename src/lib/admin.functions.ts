@@ -748,3 +748,59 @@ export const getCostSeries = createServerFn({ method: "POST" })
       brands: ((brands ?? []) as Array<{ id: string; business_name: string | null }>).map((b) => ({ id: b.id, name: b.business_name || "Unnamed" })),
     };
   });
+
+/** Admin "Library" tab: every brand's stored photos and clips (stock, AI-made and generated), with preview links. */
+export const getBrandLibrary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ brandId: z.string().uuid().nullable().optional(), kind: z.enum(["all", "photo", "broll", "art", "video"]).optional() }).parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: brands } = await db.from("brand_profiles").select("id, business_name").order("business_name", { ascending: true }).limit(500);
+    // counts per brand and kind
+    const counts: Record<string, Record<string, number>> = {};
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data: page } = await db.from("brand_media").select("brand_id, kind").range(from, from + 999);
+      const list = (page ?? []) as Array<{ brand_id: string | null; kind: string }>;
+      for (const r of list) {
+        const k = r.brand_id ?? "none";
+        counts[k] ??= {};
+        counts[k]![r.kind] = (counts[k]![r.kind] ?? 0) + 1;
+      }
+      if (list.length < 1000) break;
+    }
+    type LibraryItem = {
+      id: string; kind: string; source: string | null; prompt: string | null; tags: string[] | null; author: string | null; source_url: string | null;
+      storage_path: string; used_count: number | null; last_used_at: string | null; created_at: string; duration_s: number | null; url: string | null;
+    };
+    let items: LibraryItem[] = [];
+    if (data.brandId) {
+      let q = db.from("brand_media").select("id, kind, source, prompt, tags, author, source_url, storage_path, used_count, last_used_at, created_at, duration_s").eq("brand_id", data.brandId).order("created_at", { ascending: false }).limit(300);
+      if (data.kind && data.kind !== "all") q = q.eq("kind", data.kind);
+      const { data: rows } = await q;
+      const list = (rows ?? []) as unknown as Array<Omit<LibraryItem, "url">>;
+      const bucket = supabaseAdmin.storage.from("content-media");
+      const signed = await bucket.createSignedUrls(list.map((r) => r.storage_path), 3600);
+      const byPath = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
+      items = list.map((r) => ({ ...r, url: byPath.get(r.storage_path) ?? null }));
+    }
+    return {
+      brands: ((brands ?? []) as Array<{ id: string; business_name: string | null }>).map((b) => ({ id: b.id, name: b.business_name || "Unnamed", counts: counts[b.id] ?? {} })),
+      items,
+    };
+  });
+
+export const deleteLibraryItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: row } = await db.from("brand_media").select("storage_path").eq("id", data.id).maybeSingle();
+    if (!row) return { ok: false as const };
+    await supabaseAdmin.storage.from("content-media").remove([String((row as { storage_path: string }).storage_path)]);
+    await db.from("brand_media").delete().eq("id", data.id);
+    return { ok: true as const };
+  });

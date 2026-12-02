@@ -53,10 +53,25 @@ export function withContact(caption: unknown, contact: Contact, type?: string): 
   if (wa && !lower.includes(wa.replace("https://", ""))) lines.push(`💬 WhatsApp: ${wa}`);
   if (!lines.length) return text;
   let next = [text, lines.join("\n")].filter(Boolean).join("\n\n");
-  if (type === "twitter_post" && next.length > 280) {
-    // Keep the website, drop the WhatsApp line, and skip both if there is still no room.
-    next = [text, lines.filter((l) => l.startsWith("🌐")).join("\n")].filter(Boolean).join("\n\n");
-    if (next.length > 280) return text;
+  if (type === "twitter_post") {
+    // X counts every link as 23 characters and the hashtags travel with the post, so keep room for both lines
+    // and ~30 characters of hashtags. Shorten the body at a sentence or word boundary rather than lose the links.
+    const xLen = (t: string) => t.replace(/https?:\/\/\S+/g, "x".repeat(23)).length;
+    const room = 280 - 30 - xLen(["", lines.join("\n")].join("\n\n"));
+    if (xLen(text) > room) {
+      const cut = (t: string, n: number) => {
+        const sentences = t.match(/[^.!?]+[.!?]+(?:\s|$)/g) ?? [];
+        let out = "";
+        for (const sn of sentences) if (xLen(out + sn) <= n) out += sn; else break;
+        if (out.trim().length >= 40) return out.trim();
+        const w = t.slice(0, n).replace(/\s+\S*$/, "").replace(/[\s,;:-]+$/, "");
+        return `${w}…`;
+      };
+      // a phone number written in the body is redundant when the WhatsApp line is added
+      const body = wa ? text.replace(/[^.!?]*\b\d{10}\b[^.!?]*[.!?]?/g, "").trim() || text : text;
+      text = xLen(body) <= room ? body : cut(body, room);
+    }
+    next = [text, lines.join("\n")].filter(Boolean).join("\n\n");
   }
   return next;
 }

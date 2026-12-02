@@ -691,6 +691,7 @@ Each type's piece object must include exactly the fields listed for it above —
 
 Rules:
 - Focus keywords: every title+caption must contain at least one focus keyword phrase exactly as written in the profile (no hashtag-only use), in the first two sentences where it fits.
+- Never write the website address or a phone number inside a caption: LOVIZA adds the website and WhatsApp links automatically. For X/Twitter posts keep the caption under 170 characters so the links fit.
 - Money, percentages, durations and weights (₹, %, kg, minutes, days...) may only be used if the exact figure is in the brand information. Otherwise do not give a figure at all.
 - Offers: when a post mentions an offer, keep every fact of it exactly as in "Current offers": every number, price, quantity, inclusion and condition (such as "for new patients" or "and X-ray"). You may word it naturally, but never drop, change or extend any of these, and never invent a discount, free item, event, live session, deadline or statistic.
 - Titles reference the brand's actual product/service/audience/keyword — no generic titles or buzzwords.

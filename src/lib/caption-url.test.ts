@@ -4,7 +4,7 @@ describe("withWebsite", () => {
   it("appends the link", () => expect(withWebsite("Hello", "loviza.click")).toBe("Hello\n\n🌐 https://loviza.click"));
   it("does not repeat it", () => expect(withWebsite("Visit www.loviza.click today", "https://loviza.click")).toBe("Visit www.loviza.click today"));
   it("skips when no website", () => expect(withWebsite("Hi", "")).toBe("Hi"));
-  it("skips X when too long", () => expect(withWebsite("a".repeat(270), "loviza.click", "twitter_post")).toBe("a".repeat(270)));
+  it("shortens an over-long X caption to keep the website", () => expect(withWebsite("a ".repeat(135), "loviza.click", "twitter_post")).toContain("https://loviza.click"));
   it("maps rows", () => expect(addWebsiteToRows([{ caption: "x", type: "blog" }], "a.com")[0]!.caption).toContain("https://a.com"));
   it("builds wa.me links", () => {
     expect(whatsappLink("+91 98765 43210")).toBe("https://wa.me/919876543210");
@@ -45,5 +45,14 @@ describe("tracked links", () => {
     expect(isBotAgent("facebookexternalhit/1.1")).toBe(true);
     expect(isBotAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1")).toBe(false);
     expect(withUtm("https://brand.com/", id)).toContain("utm_source=loviza");
+  });
+});
+
+describe("X posts keep their links", () => {
+  it("shortens a long caption so website and WhatsApp both fit", () => {
+    const body = "Wondering how to grow your brand easily? LOVIZA lets you manage everything on autopilot. This is essential for busy marketers looking for automated solutions. For inquiries, message us on WhatsApp at 8904002195!";
+    const out = withContact(body, { website: "loviza.click", whatsapp: "8904002195" }, "twitter_post");
+    expect(out).toContain("loviza.click");
+    expect(out).toContain("wa.me/918904002195");
   });
 });

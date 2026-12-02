@@ -443,7 +443,9 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
       ? `linear-gradient(155deg,${T.primary},${T.secondary})`
       : `linear-gradient(160deg,${T.secondary},#0b1020)`
     : "transparent";
-  const prog = Array.from({ length: total }, (_, k) => `<i class="${k <= index ? "on" : ""}"></i>`).join("");
+  // no progress strip across the top of the reel
+  const prog = "";
+  void total; void index;
   // over a photo the strip and caption must be white
   const onPhoto = layout.id === "photo_hero" || layout.id === "broll";
   const topPhoto = layout.id === "photo_hero" || layout.id === "split_photo" || layout.id === "broll";

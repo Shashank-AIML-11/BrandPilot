@@ -523,6 +523,8 @@ export async function createVideoJob(
     aspectRatio?: "9:16" | "16:9";
     durationSeconds?: number;
     explainer?: import("@/lib/explainer.server").ExplainerInput;
+    /** true only for the capped brand-footage step */
+    clip?: boolean;
   } = {},
 ): Promise<VideoJob> {
   // Shotstack mode: the video is assembled by Shotstack. fal video is NEVER used in this mode.
@@ -530,7 +532,9 @@ export async function createVideoJob(
     const { submitExplainerRender } = await import("@/lib/explainer.server");
     return { id: `ss_${await submitExplainerRender(options.explainer)}`, status: "queued" };
   }
-  if ((process.env["VIDEO_PROVIDER"] ?? "").trim().toLowerCase() === "shotstack") {
+  // The brand-footage step (ai-clips.server) is the one allowed fal video call: it has its own switch, weekly limit and
+  // daily cap, so it passes `clip: true` and is not blocked by the Shotstack reel setting.
+  if (!options.clip && (process.env["VIDEO_PROVIDER"] ?? "").trim().toLowerCase() === "shotstack") {
     throw new Error("Video provider is Shotstack; fal video is disabled.");
   }
   // fal AI video is the most expensive path here, so it only runs when FAL_VIDEO_ENABLED=true.

@@ -76,7 +76,7 @@ export async function makeAiClip(admin: unknown, ctx: Ctx, exclude?: Set<string>
       "Natural light, smooth slow camera movement, realistic people and places, one clear subject. No text, no captions, no logos, no watermark.",
     ].filter(Boolean).join(" ");
     const seconds = Math.min(8, Math.max(4, Number(process.env["VEO_SECONDS"] ?? 8) || 8));
-    const job = await createVideoJob(prompt, { aspectRatio: "9:16", durationSeconds: seconds });
+    const job = await createVideoJob(prompt, { aspectRatio: "9:16", durationSeconds: seconds, clip: true });
     let done = false;
     for (let i = 0; i < 40 && !done; i += 1) {
       await sleep(3000);

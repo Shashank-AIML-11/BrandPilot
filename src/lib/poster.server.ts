@@ -28,9 +28,22 @@ export interface PosterCopy {
 type Node = { type: string; props: Record<string, unknown> };
 type Child = Node | string | null | false | undefined;
 
+/** The embedded Poppins subset has no rupee sign (it drew an empty box), so poster text spells it "Rs."; quote marks wrapped around a phrase are dropped. */
+function tidyText(t: string): string {
+  return t.replace(/₹\s?/g, "Rs. ").replace(/(^|\s|•\s)['‘]([^'‘’]+)['’](?=\s|$|[.!?,:;])/g, "$1$2");
+}
+/** Width and height of a PNG logo, or null for any other format. */
+function pngSize(bytes: Uint8Array): { w: number; h: number } | null {
+  if (bytes.length < 24 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const w = dv.getUint32(16);
+  const hh = dv.getUint32(20);
+  return w > 0 && hh > 0 ? { w, h: hh } : null;
+}
+
 const h = (type: string, style: Record<string, unknown>, ...children: Child[]): Node => ({
   type,
-  props: { style: { display: "flex", ...style }, children: children.filter(Boolean) },
+  props: { style: { display: "flex", ...style }, children: children.filter(Boolean).map((c) => (typeof c === "string" ? tidyText(c) : c)) },
 });
 const img = (src: string, style: Record<string, unknown>): Node => ({
   type: "img",
@@ -189,7 +202,14 @@ function pill(text: string, bg: string, size: number): Node {
 
 /** Logo (when uploaded) and the brand name, always both visible. */
 function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?: string): Node {
-  const name = h("div", { fontSize: brand.logo ? height * 0.5 : height * 0.78, fontWeight: 800, color: textColor, letterSpacing: -0.5, marginLeft: brand.logo ? height * 0.35 : 0 }, brand.name.slice(0, 22));
+  // A wide logo is already the brand's wordmark: show it larger and do not repeat the name beside it.
+  const dims = brand.logo ? pngSize(brand.logo.bytes) : null;
+  if (brand.logo && dims && dims.w / dims.h >= 2.2) {
+    const mark = img(dataUri(brand.logo.bytes, brand.logo.mime), { height: Math.round(height * 1.5), maxWidth: Math.round(height * 6.5), objectFit: "contain" });
+    if (!chipBg) return h("div", { alignItems: "center" }, mark);
+    return h("div", { alignItems: "center", alignSelf: "flex-start", backgroundColor: chipBg, padding: `${height * 0.22}px ${height * 0.5}px`, borderRadius: 18 }, mark);
+  }
+  const name =h("div", { fontSize: brand.logo ? height * 0.5 : height * 0.78, fontWeight: 800, color: textColor, letterSpacing: -0.5, marginLeft: brand.logo ? height * 0.35 : 0 }, brand.name.slice(0, 22));
   const inner = h(
     "div",
     { alignItems: "center" },
@@ -561,8 +581,8 @@ export async function composePosterBasic(opts: { photo: Uint8Array | null; copy:
   const tall = hh / w;
   const hSize = Math.round(w * (tall > 1.5 ? 0.092 : 0.085));
   const text = (font: OtFont, t: string, x: number, y: number, size: number, fill: string, opacity = 1) =>
-    `<path d="${font.getPath(t, x, y, size).toPathData(2)}" fill="${fill}" fill-opacity="${opacity}"/>`;
-  const clean = (t: string) => t.replace(/[#*_"]/g, "").replace(/[^\u0000-\u024F\u2010-\u2027\u20B9]/g, "").trim();
+    `<path d="${font.getPath(tidyText(t), x, y, size).toPathData(2)}" fill="${fill}" fill-opacity="${opacity}"/>`;
+  const clean =(t: string) => t.replace(/[#*_"]/g, "").replace(/[^\u0000-\u024F\u2010-\u2027\u20B9]/g, "").trim();
   const head = wrapByWidth(f[800], clean(opts.copy.headline).toUpperCase() === clean(opts.copy.headline) ? clean(opts.copy.headline) : clean(opts.copy.headline), hSize, inner).slice(0, 4);
   const supportSrc = (opts.copy.points.length ? opts.copy.points.slice(0, 3).map((p) => `• ${clean(p)}`) : [clean(opts.copy.subline)]).filter(Boolean);
   const subSize = Math.round(w * 0.04);
@@ -854,7 +874,8 @@ async function composeCarouselSlideFallback(opts: Parameters<typeof composeCarou
   const inner = w - pad * 2;
   const isLast = opts.total > 1 && opts.index === opts.total - 1;
   const hSize = opts.index === 0 ? 100 : 84;
-  const text = (font: OtFont, t: string, x: number, y: number, size: number, fill: string, opacity = 1, anchor: "start" | "end" = "start") => {
+  const text = (font: OtFont, raw: string, x: number, y: number, size: number, fill: string, opacity = 1, anchor: "start" | "end" = "start") => {
+    const t = tidyText(raw);
     const width = font.getAdvanceWidth(t, size);
     const px = anchor === "end" ? x - width : x;
     return `<path d="${font.getPath(t, px, y, size).toPathData(2)}" fill="${fill}" fill-opacity="${opacity}"/>`;

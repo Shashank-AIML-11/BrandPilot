@@ -325,7 +325,16 @@ export const generateMediaBatch =
                           aspect: itemAspect,
                           text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}`,
                         },
-                        () => generateImageBytes(itemPrompt, itemAspect),
+                        async () => {
+                          // Free, relevant stock photo first (only when it clearly fits); otherwise a branded fal image.
+                          if (!isVideoType(item.type)) {
+                            const { stockPostPhoto } = await import("@/lib/stock-media.server");
+                            const b = brandFor(item.brand_id) as { business_name?: string | null; products_services?: string | null; description?: string | null } | null;
+                            const free = await stockPostPhoto(`${item.title ?? ""} ${item.image_prompt ?? ""}`, b);
+                            if (free) return free;
+                          }
+                          return generateImageBytes(itemPrompt, itemAspect);
+                        },
                       )
                     ).bytes;
                   } else {

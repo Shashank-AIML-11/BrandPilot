@@ -20,7 +20,8 @@ export const refreshBrandPlaybook = createServerFn({ method: "POST" })
     // Head start for the reels: fetch relevant stock clips for this brand's filmable subjects now.
     if (playbook?.photo_subjects?.length) {
       const { prefetchFootage } = await import("@/lib/stock-media.server");
-      await prefetchFootage(supabaseAdmin as never, { userId: context.userId, brandId: data.brandId, subjects: playbook.photo_subjects });
+      const own = String((brand as Record<string, unknown>)["products_services"] ?? "").split(/[,;\n]/).map((s) => s.trim()).filter((s) => s.length > 3).slice(0, 4);
+      await prefetchFootage(supabaseAdmin as never, { userId: context.userId, brandId: data.brandId, subjects: [...playbook.photo_subjects, ...own] });
     }
     return { ok: !!playbook };
   });

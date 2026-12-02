@@ -246,6 +246,47 @@ export async function stockVideo(
   }
 }
 
+/**
+ * A free Pixabay photo for a feed post, chosen only when it clearly fits: its tags must name the post's
+ * subject and an AI check must agree it suits this brand. Anything doubtful returns null, so the caller
+ * generates a branded image instead. Saves the cost of a fal image when it fits.
+ */
+export async function stockPostPhoto(
+  idea: string,
+  brand: { business_name?: string | null; products_services?: string | null; description?: string | null } | null,
+): Promise<Uint8Array | null> {
+  if (!photosEnabled() || (process.env["STOCK_POST_PHOTOS"] ?? "on").trim().toLowerCase() === "off") return null;
+  try {
+    const q = queryFrom(idea, 4);
+    if (!q || !anchorWords(q).length) return null;
+    const data = await pixabay("", { q, image_type: "photo", orientation: "vertical", safesearch: "true", per_page: "20", min_height: "1200" });
+    const anchors = anchorWords(q);
+    const hits = (data?.hits ?? [])
+      .filter((h) => !BAD_TAGS.some((b) => tagList(h).includes(b)) && anchors.some((w) => tagList(h).join(" ").includes(w)))
+      .sort((x, y) => overlap(y, q) - overlap(x, q))
+      .slice(0, 3);
+    for (const h of hits) {
+      const tags = tagList(h).join(", ");
+      const { chatJSON } = await import("@/lib/ai.server");
+      const verdict = await chatJSON<{ fits?: boolean }>(
+        "You decide if a free stock photo suits a business's social post. Answer strictly as JSON.",
+        `Business: ${brand?.business_name ?? ""}. Offers: ${(brand?.products_services || brand?.description || "").slice(0, 200)}.\nPost idea: ${idea.slice(0, 200)}.\nStock photo tags: ${tags}.\nReturn {"fits": true} only if the photo would honestly show this business's own subject (not a different product, trade or setting). If unsure, {"fits": false}.`,
+        undefined,
+        { reasoningEffort: "low", maxTokens: 60 },
+      ).catch(() => ({ fits: false }));
+      if (!verdict.fits) continue;
+      const url = String(h["largeImageURL"] ?? h["webformatURL"] ?? "");
+      if (!url) continue;
+      const res = await fetch(url);
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    }
+    return null;
+  } catch (error) {
+    console.error("[stock] post photo lookup failed", error);
+    return null;
+  }
+}
+
 /** A free vertical Pixabay photo for a photo layout (null → the caller pays for a fal image instead). */
 export async function stockPhotoBytes(idea: string): Promise<Uint8Array | null> {
   if (!photosEnabled() || !idea.trim()) return null;
@@ -309,12 +350,12 @@ export async function prefetchFootage(
   ctx: { userId: string; brandId: string; subjects: string[] },
 ): Promise<number> {
   if (!stockEnabled()) return 0;
-  const max = Math.max(0, Math.min(15, Number(process.env["FOOTAGE_PREFETCH_MAX"] ?? 8) || 8));
+  const max = Math.max(0, Math.min(15, Number(process.env["FOOTAGE_PREFETCH_MAX"] ?? 12) || 12));
   if (!max) return 0;
   try {
     const a = admin as unknown as SupabaseClient;
     const { count } = await a.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brandId).eq("kind", "broll");
-    if ((count ?? 0) >= 30) return 0;
+    if ((count ?? 0) >= 40) return 0;
     const started = Date.now();
     const used = new Set<string>();
     let saved = 0;

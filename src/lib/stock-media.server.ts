@@ -131,6 +131,8 @@ export interface StockClip {
   url: string; // signed URL Shotstack can fetch
   path: string; // storage path (in our bucket)
   reused: boolean;
+  /** The clip's own descriptive tags, so a caller can check it really fits the scene. */
+  tags?: string;
 }
 
 /**
@@ -160,7 +162,7 @@ export async function stockVideo(
         await a.from("brand_media").update({ used_count: (stored.used_count ?? 1) + 1, last_used_at: new Date().toISOString() }).eq("id", stored.id);
         ctx.exclude?.add(stored.storage_path);
         console.log(`[stock] reused clip ${stored.storage_path}`);
-        return { url, path: stored.storage_path, reused: true };
+        return { url, path: stored.storage_path, reused: true, tags: ((stored as { tags?: string[] }).tags ?? []).join(" ") };
       }
     }
 
@@ -237,7 +239,7 @@ export async function stockVideo(
     );
     ctx.exclude?.add(path);
     const url = await sign(path);
-    return url ? { url, path, reused: false } : null;
+    return url ? { url, path, reused: false, tags: best.tags } : null;
   } catch (error) {
     console.error("[stock] video lookup failed", error);
     return null;

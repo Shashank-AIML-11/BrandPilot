@@ -52,6 +52,8 @@ export interface ExplainerInput {
   website: string;
   colors?: { primary?: string; secondary?: string; accent?: string } | null;
   logoUrl?: string | null; // public/signed URL
+  /** Whether the logo is light or dark (from logoTone); a light logo gets a dark tile. */
+  logoTone?: "light" | "dark" | null;
   scenes?: ExplainerScene[]; // written + illustrated by prepareScenes()
   photoPrompt?: string | null;
   /** Spoken language of the video. English unless set; picks SHOTSTACK_VOICE_<CODE> (e.g. _HI, _MR, _TA) when that env var exists. */
@@ -339,6 +341,22 @@ async function saveScript(admin: Admin, input: ExplainerInput, scenes: Explainer
  * the few pictures the chosen layouts need (reusing the media library first) and stores them so
  * Shotstack can fetch them. Never throws: falls back to a plain script without pictures.
  */
+/** Asks whether a stock clip (by its own tags) would look right in this brand's video. Fails closed on a clear "no", open on errors. */
+async function clipFits(brand: unknown, idea: string, tags: string): Promise<boolean> {
+  try {
+    const { chatJSON } = await import("@/lib/ai.server");
+    const { brandContext } = await import("@/lib/content.server");
+    const out = await chatJSON<{ fits?: boolean }>(
+      "You check stock footage for a brand's social video. Answer fits=true only if a clip with these tags would clearly look right for THIS business and this scene: it shows what the business really sells, does or serves, or a setting its customers are really in. Animals, scenery, generic lifestyle or office shots that have nothing to do with the business are fits=false. A software, service or marketing business is almost never shown by a stock clip of people, pets or places: answer false unless the tags name its actual domain.",
+      `${brandContext(brand as never)}\nScene idea: ${idea}\nClip tags: ${tags || "(none)"}\nDoes it fit?`,
+      { type: "object", properties: { fits: { type: "boolean" } }, required: ["fits"], additionalProperties: false } as never,
+    );
+    return out.fits !== false;
+  } catch {
+    return true;
+  }
+}
+
 export async function prepareScenes(
   admin: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>,
   input: ExplainerInput,
@@ -428,7 +446,13 @@ Return JSON: {"scenes":[...]}`,
       for (const sc of scenes) {
         if (LAYOUT_BY_ID.get(sc.layout)?.image !== "video" || !sc.img) continue;
         const clip = await stockVideo(admin as never, { userId: input.userId, brandId: input.brandId ?? null, idea: sc.img, exclude: used });
-        sc.videoUrl = clip?.url ?? null;
+        // A clip is used only when it really fits this brand and scene. Otherwise the scene becomes a designed
+        // statement scene: no footage beats footage that says nothing (or something wrong) about the brand.
+        if (clip && !(await clipFits(brand, sc.img, clip.tags ?? ""))) {
+          console.log(`[explainer] clip rejected for "${sc.img}" (tags: ${clip.tags ?? "none"})`);
+          sc.videoUrl = null;
+          sc.layout = "statement";
+        } else sc.videoUrl = clip?.url ?? null;
       }
     }
 
@@ -531,7 +555,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   const cardClips: unknown[] = [];
   scenes.forEach((sc, i) => {
     const rendered = renderScene(sc, T, i, scenes.length, i === last);
-    const transition = { in: TRANSITIONS[i % TRANSITIONS.length], out: "fade" };
+    const transition = i === last ? { in: TRANSITIONS[i % TRANSITIONS.length], out: "fade" } : { in: TRANSITIONS[i % TRANSITIONS.length] };
     sceneClips.push({ asset: rendered.asset, ...timing(i), width: W, height: H, transition });
     if (rendered.layout.id === "broll" && sc.videoUrl) {
       imageClips.push({
@@ -622,7 +646,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
     tracks.push({
       clips: [
         // a soft white tile behind the logo so it reads on any scene colour, then the logo itself at a size people can see
-        { asset: { type: "html5", html: "<div class='t'></div>", css: "html,body{margin:0;padding:0;width:240px;height:150px;background:transparent}.t{width:240px;height:150px;border-radius:28px;background:rgba(255,255,255,.94)}" }, width: 240, height: 150, start: 0, length: "end", position: "topLeft", offset: { x: 0.04, y: -0.024 } },
+        { asset: { type: "html5", html: "<div class='t'></div>", css: `html,body{margin:0;padding:0;width:240px;height:150px;background:transparent}.t{width:240px;height:150px;border-radius:28px;background:${input.logoTone === "light" ? "rgba(15,23,42,.92)" : "rgba(255,255,255,.94)"}}` }, width: 240, height: 150, start: 0, length: "end", position: "topLeft", offset: { x: 0.04, y: -0.024 } },
         { asset: { type: "image", src: input.logoUrl }, start: 0, length: "end", position: "topLeft", offset: { x: 0.055, y: -0.03 }, fit: "contain", width: 200, height: 110 },
       ],
     });

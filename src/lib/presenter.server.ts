@@ -182,6 +182,7 @@ export interface ComposeInput {
   website: string;
   whatsapp?: string | null;
   logoUrl?: string | null;
+  logoTone?: "light" | "dark" | null;
   colors?: { primary?: string; secondary?: string; accent?: string } | null;
 }
 
@@ -260,7 +261,7 @@ export function buildPresenterTimeline(input: ComposeInput, embedFont = true) {
   if (input.logoUrl) {
     tracks.push({
       clips: [
-        { asset: { type: "html5", html: "<div class='t'></div>", css: "html,body{margin:0;padding:0;width:240px;height:150px;background:transparent}.t{width:240px;height:150px;border-radius:28px;background:rgba(255,255,255,.94)}" }, width: 240, height: 150, start: 0, length: "end", position: "topLeft", offset: { x: 0.04, y: -0.024 } },
+        { asset: { type: "html5", html: "<div class='t'></div>", css: `html,body{margin:0;padding:0;width:240px;height:150px;background:transparent}.t{width:240px;height:150px;border-radius:28px;background:${input.logoTone === "light" ? "rgba(15,23,42,.92)" : "rgba(255,255,255,.94)"}}` }, width: 240, height: 150, start: 0, length: "end", position: "topLeft", offset: { x: 0.04, y: -0.024 } },
         { asset: { type: "image", src: input.logoUrl }, start: 0, length: "end", position: "topLeft", offset: { x: 0.055, y: -0.03 }, fit: "contain", width: 200, height: 110 },
       ],
     });

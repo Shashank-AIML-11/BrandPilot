@@ -55,6 +55,13 @@ export interface Theme {
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** Button text that never ends on a dangling word such as "at just" or "for". */
+export const btnText = (s: string, n = 28) => {
+  let t = (s ?? "").trim();
+  if (t.length > n) t = t.slice(0, n + 1).replace(/\s+\S*$/, "");
+  return t.replace(/(?:\s+(?:at|just|only|for|from|to|with|and|in|on|of|the|a|an|your|you|now))+$/i, "").replace(/[\s,.:;-]+$/, "");
+};
+
 const clip = (s: string, n: number) => {
   const t = (s ?? "").trim();
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
@@ -370,7 +377,7 @@ export const LAYOUTS: Layout[] = [
     dark: true,
     use: "FINAL scene only: call to action with the brand name, a button and the website.",
     ok: () => true,
-    html: (s, T) => `<div class="body" style="justify-content:center"><div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div><h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(clip(T.cta, 28))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
+    html: (s, T) => `<div class="body" style="justify-content:center"><div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div><h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(btnText(T.cta))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
   },
 ];
 

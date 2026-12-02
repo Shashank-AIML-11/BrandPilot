@@ -46,6 +46,7 @@ async function explainerInputFor(
     website: String(brand?.["website"] ?? ""),
     colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
     logoUrl,
+    logoTone: await (await import("@/lib/logo-tone.server")).logoTone(logoUrl),
     language,
     voiceStyle: String(brand?.["voice_style"] ?? ""),
     photoPrompt: imagePromptFor(
@@ -455,6 +456,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
             website: String(brand?.["website"] ?? ""),
             whatsapp: (brand?.["whatsapp_number"] as string | null | undefined) ?? null,
             logoUrl,
+            logoTone: await (await import("@/lib/logo-tone.server")).logoTone(logoUrl),
             colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
           });
           await admin.from("content_items").update({ video_job_id: `ss_${renderId}` }).eq("id", item.id);

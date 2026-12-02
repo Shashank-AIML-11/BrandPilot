@@ -6,7 +6,7 @@
  * Switch on with PRESENTER_REELS=on. Env:
  *   HEYGEN_API_KEY         (required)
  *   HEYGEN_AVATAR_ID       (required) the avatar / look id picked in HeyGen
- *   HEYGEN_VOICE_ID        (required) voice id (English)
+ *   HEYGEN_VOICE_ID        optional voice id. Empty = the avatar's own default voice
  *   HEYGEN_VOICE_ID_HI     optional voice id used when the reel is spoken in Hindi (falls back to HEYGEN_VOICE_ID)
  *   HEYGEN_AVATAR_ENGINE   avatar_iv (default) | avatar_v | avatar_iii | heygen-avatar-6 | heygen-avatar-6-turbo
  *   HEYGEN_RESOLUTION      720p (default) | 1080p
@@ -26,8 +26,7 @@ export function presenterEnabled(): boolean {
   return (
     (process.env["PRESENTER_REELS"] ?? "").trim().toLowerCase() === "on" &&
     Boolean(process.env["HEYGEN_API_KEY"]?.trim()) &&
-    Boolean(process.env["HEYGEN_AVATAR_ID"]?.trim()) &&
-    Boolean(process.env["HEYGEN_VOICE_ID"]?.trim())
+    Boolean(process.env["HEYGEN_AVATAR_ID"]?.trim())
   );
 }
 
@@ -109,7 +108,7 @@ export async function submitPresenter(plan: PresenterPlan, colors?: { secondary?
   await spendGuard("heygen_render");
   const avatarId = process.env["HEYGEN_AVATAR_ID"]?.trim();
   const voiceId = (plan.language === "hi" && process.env["HEYGEN_VOICE_ID_HI"]?.trim()) || process.env["HEYGEN_VOICE_ID"]?.trim();
-  if (!avatarId || !voiceId) throw new Error("Presenter video is not configured (HEYGEN_AVATAR_ID / HEYGEN_VOICE_ID).");
+  if (!avatarId) throw new Error("Presenter video is not configured (HEYGEN_AVATAR_ID).");
   const engine = (process.env["HEYGEN_AVATAR_ENGINE"] ?? "avatar_iv").trim() || "avatar_iv";
   const resolution = (process.env["HEYGEN_RESOLUTION"] ?? "720p").trim() === "1080p" ? "1080p" : "720p";
   const bg = cleanColor(colors?.secondary, "#0f172a");
@@ -120,7 +119,8 @@ export async function submitPresenter(plan: PresenterPlan, colors?: { secondary?
       type: "avatar",
       avatar_id: avatarId,
       script: plan.script,
-      voice_id: voiceId,
+      // Without a voice id HeyGen uses the avatar's own default voice.
+      ...(voiceId ? { voice_id: voiceId } : {}),
       title: "Presenter reel",
       aspect_ratio: "9:16",
       resolution,

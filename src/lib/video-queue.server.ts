@@ -217,8 +217,10 @@ async function designPoster(
       },
       aspect,
       seed: `${item.id}`,
-      onFallback: (e) => {
-        fellBack = `designed (basic layout; main layout failed: ${e instanceof Error ? e.message : String(e)})`.slice(0, 200);
+      onFallback: (e, recovered) => {
+        fellBack = recovered
+          ? `designed (${e instanceof Error ? e.message : String(e)})`.slice(0, 200)
+          : `designed (basic layout; main layout failed: ${e instanceof Error ? e.message : String(e)})`.slice(0, 200);
       },
     });
     await noteDesign(admin, item.id, fellBack || "designed");
@@ -421,7 +423,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
   if (videoGenerationEnabled) {
     let activeQuery = admin
       .from("content_items")
-      .select("id, user_id, brand_id, type, scheduled_date, video_job_id")
+      .select("id, user_id, brand_id, type, scheduled_date, video_job_id, updated_at")
       .in("type", VIDEO_TYPES)
       .eq("video_status", "generating")
       .is("video_url", null)
@@ -433,6 +435,9 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
 
     for (const item of active ?? []) {
       if (!item.video_job_id) {
+        // A row claimed in the last 10 minutes is being prepared right now (scenes, footage, AI clips take a
+        // minute or more before the job id is saved). Resetting it would start a second paid run of the same reel.
+        if (Date.now() - new Date(String((item as { updated_at?: string }).updated_at ?? 0)).getTime() < 10 * 60_000) continue;
         // A "waiting" row (generating, no job of its own) is only valid while a
         // sibling in the same group really has a job or a finished file. If none
         // does (the job failed, was deleted, or the state is left over), put it
@@ -660,7 +665,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
               // waiting row in the group once the real job finishes.
               const { error: updateError } = await admin
                 .from("content_items")
-                .update({ video_status: "generating" })
+                .update({ video_status: "generating", updated_at: new Date().toISOString() } as never)
                 .eq("id", item.id)
                 .eq("video_status", "none");
               if (updateError) throw new Error(updateError.message);
@@ -674,7 +679,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
           // submit a paid job for the same item.
           const { data: claimed, error: claimError } = await admin
             .from("content_items")
-            .update({ video_status: "generating", video_error: null })
+            .update({ video_status: "generating", video_error: null, updated_at: new Date().toISOString() } as never)
             .eq("id", item.id)
             .eq("video_status", "none")
             .select("id");

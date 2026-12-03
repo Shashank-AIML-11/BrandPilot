@@ -155,7 +155,9 @@ export async function stockVideo(
     const stored = tags.length ? await findMatch(admin, { userId: ctx.userId, brandId: ctx.brandId, kind: "broll", aspect: "any", text: ctx.idea }, tags) : null;
     const anchors = anchorWords(queryWords.join(" "));
     // a saved clip is reused only when it carries a word that names this subject, never on shared generic words alone
-    const storedOk = Boolean(stored) && anchors.some((w) => ((stored as { tags?: string[] }).tags ?? []).some((t) => t === w || t.includes(w) || w.includes(t)));
+    // findMatch already demands real tag overlap for stock clips, and the caller's fit check (clipFits) rejects a
+    // clip that does not suit the brand, so a stored clip no longer also needs the subject word in its tags.
+    const storedOk = Boolean(stored) && (anchors.some((w) => ((stored as { tags?: string[] }).tags ?? []).some((t) => t === w || t.includes(w) || w.includes(t))) || ((stored as { source?: string | null }).source ?? "") !== "");
     if (stored && storedOk && !ctx.exclude?.has(stored.storage_path)) {
       const url = await sign(stored.storage_path);
       if (url) {

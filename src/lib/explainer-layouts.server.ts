@@ -195,7 +195,7 @@ export interface Layout {
   html: (s: SceneFields, T: Theme) => string;
 }
 
-const heading = (s: SceneFields, tag = "h1") => `<div class="bar"></div><${tag}>${emph(s.title)}</${tag}>${s.sub ? `<div class="sub">${esc(clip(s.sub, 120))}</div>` : ""}`;
+const heading = (s: SceneFields, tag = "h1") => `<div class="bar"></div><${tag}>${emph(s.title)}</${tag}>${s.sub ? `<div class="sub">${esc(clip(plain(s.sub), 120))}</div>` : ""}`;
 /** **word** in a title becomes the accent colour. */
 function emph(text: string) {
   return esc(clip(text, 90)).replace(/\*\*(.+?)\*\*/g, "<em>$1</em>");
@@ -295,7 +295,7 @@ export const LAYOUTS: Layout[] = [
     id: "problem_solution",
     use: "A problem the audience feels (title) turned into your fix (sub). Two stacked cards with an arrow.",
     ok: (s) => Boolean(s.title && s.sub),
-    html: (s, T) => `<div class="body"><div class="card" style="border-color:#fecdd3"><div class="row">${icon("x", "#e11d48", 40)}<div class="t" style="color:#be123c">${esc(clip(plain(s.title), 80))}</div></div></div><div style="text-align:center;margin:14px 0">${icon("arrow", T.primary, 44).replace("<svg", '<svg style="transform:rotate(90deg)"')}</div><div class="card" style="background:${T.accent};border-color:${T.accent}"><div class="row">${icon("check", T.onAccent, 40)}<div class="t" style="color:${T.onAccent}">${esc(clip(s.sub, 90))}</div></div></div></div>`,
+    html: (s, T) => `<div class="body"><div class="card" style="border-color:#fecdd3"><div class="row">${icon("x", "#e11d48", 40)}<div class="t" style="color:#be123c">${esc(clip(plain(s.title), 80))}</div></div></div><div style="text-align:center;margin:14px 0">${icon("arrow", T.primary, 44).replace("<svg", '<svg style="transform:rotate(90deg)"')}</div><div class="card" style="background:${T.accent};border-color:${T.accent}"><div class="row">${icon("check", T.onAccent, 40)}<div class="t" style="color:${T.onAccent}">${esc(clip(plain(s.sub), 90))}</div></div></div></div>`,
   },
   {
     id: "phone_post",

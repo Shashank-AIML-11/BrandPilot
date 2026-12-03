@@ -45,9 +45,9 @@ const h = (type: string, style: Record<string, unknown>, ...children: Child[]): 
   type,
   props: { style: { display: "flex", ...style }, children: children.filter(Boolean).map((c) => (typeof c === "string" ? tidyText(c) : c)) },
 });
-const img = (src: string, style: Record<string, unknown>): Node => ({
+const img = (src: string, style: Record<string, unknown>, size?: { width: number; height: number }): Node => ({
   type: "img",
-  props: { src, style },
+  props: size ? { src, width: size.width, height: size.height, style } : { src, style },
 });
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -208,7 +208,9 @@ function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?
   // A wide logo is already the brand's wordmark: show it larger and do not repeat the name beside it.
   const dims = brand.logo ? pngSize(brand.logo.bytes) : null;
   if (brand.logo && dims && dims.w / dims.h >= 2.2) {
-    const mark = img(dataUri(brand.logo.bytes, brand.logo.mime), { height: Math.round(height * 1.5), maxWidth: Math.round(height * 6.5), objectFit: "contain" });
+    const mh = Math.round(height * 1.5);
+    const mw = Math.min(Math.round(mh * (dims.w / dims.h)), Math.round(height * 6.5));
+    const mark = img(dataUri(brand.logo.bytes, brand.logo.mime), { width: mw, height: mh, objectFit: "contain" }, { width: mw, height: mh });
     if (!chipBg) return h("div", { alignItems: "center" }, mark);
     return h("div", { alignItems: "center", alignSelf: "flex-start", backgroundColor: chipBg, padding: `${height * 0.22}px ${height * 0.5}px`, borderRadius: 18 }, mark);
   }
@@ -216,7 +218,11 @@ function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?
   const inner = h(
     "div",
     { alignItems: "center" },
-    brand.logo ? img(dataUri(brand.logo.bytes, brand.logo.mime), { height: Math.round(height * 1.7), maxWidth: Math.round(height * 3.4), objectFit: "contain" }) : null,
+    brand.logo ? (() => {
+      const lh = Math.round(height * 1.7);
+      const lw = dims ? Math.min(Math.round(lh * (dims.w / dims.h)), Math.round(height * 3.4)) : lh;
+      return img(dataUri(brand.logo.bytes, brand.logo.mime), { width: lw, height: lh, objectFit: "contain" }, { width: lw, height: lh });
+    })() : null,
     name,
   );
   if (!chipBg) return inner;
@@ -541,7 +547,7 @@ export async function composePoster(opts: {
   /** The photo is one of the brand's own screenshots: show it in a browser frame instead of cropping it. */
   framed?: boolean;
   /** Called when the layout engine failed and the basic poster was drawn instead. */
-  onFallback?: (error: unknown) => void;
+  onFallback?: (error: unknown, recovered?: boolean) => void;
 }): Promise<Uint8Array> {
   const { w, h: hh } = sizeFor(opts.aspect);
   const font = (b64: string, weight: 400 | 600 | 800) => ({
@@ -550,22 +556,28 @@ export async function composePoster(opts: {
     weight,
     style: "normal" as const,
   });
-  const tree = build(
-    hash(opts.seed),
-    w,
-    hh,
-    opts.photo ? dataUri(opts.photo) : null,
-    opts.copy,
-    opts.brand,
-    opts.template,
-    opts.framed,
-  );
+  const fonts = [font(POPPINS_400, 400), font(POPPINS_600, 600), font(POPPINS_800, 800)];
+  const draw = (withLogo: boolean, withPhoto: boolean) =>
+    renderPng(
+      build(hash(opts.seed), w, hh, withPhoto && opts.photo ? dataUri(opts.photo) : null, opts.copy, withLogo ? opts.brand : { ...opts.brand, logo: null }, opts.template, opts.framed),
+      w, hh, fonts,
+    );
   try {
-    return await renderPng(tree, w, hh, [font(POPPINS_400, 400), font(POPPINS_600, 600), font(POPPINS_800, 800)]);
+    return await draw(true, true);
   } catch (error) {
+    console.error("[poster] layout engine failed, retrying without the logo, then without the photo", error);
+    // Find what the layout engine chokes on: retry without the logo, then without the photo too.
+    for (const [withLogo, withPhoto, label] of [[false, true, "no logo"], [true, false, "no photo"], [false, false, "no logo, no photo"]] as const) {
+      if ((!withLogo && !opts.brand.logo) || (!withPhoto && !opts.photo)) continue;
+      try {
+        const out = await draw(withLogo, withPhoto);
+        opts.onFallback?.(new Error(`retry worked (${label}); first failure: ${error instanceof Error ? error.message : String(error)}`), true);
+        return out;
+      } catch { /* try the next variant */ }
+    }
     // The layout engine failed on this server. Draw a simpler poster with no layout engine at all
     // (text as outlines), so a post is never left without its headline.
-    console.error("[poster] layout engine failed, drawing the basic poster", error);
+    console.error("[poster] layout engine failed in every variant, drawing the basic poster");
     opts.onFallback?.(error);
     return composePosterBasic(opts);
   }

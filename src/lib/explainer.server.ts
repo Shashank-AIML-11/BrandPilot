@@ -536,6 +536,14 @@ Return JSON: {"scenes":[...]}`,
           return withTimeout(generateImageBytes(prompt, aspect), 40_000);
         };
         if (!input.userId) return { bytes: await make() };
+        // The brand's stored photos come first; live search and paid images only when it has none.
+        if (kind === "photo") {
+          const ml = await import("@/lib/media-library.server");
+          if (ml.libraryFirst()) {
+            const stored = await ml.storedPhotoOnly(admin as never, { userId: input.userId, brandId: input.brandId ?? null, kind: "photo", aspect, text: `${sc.img} ${input.brandName}` });
+            if (stored) return { bytes: stored };
+          }
+        }
         return reuseOrGenerate(
           admin as never,
           { userId: input.userId, brandId: input.brandId ?? null, kind: kind === "photo" ? "photo" : "art", aspect, text: `${sc.img} ${input.brandName}` },

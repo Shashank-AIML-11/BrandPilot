@@ -168,6 +168,12 @@ export async function stockVideo(
       }
     }
 
+    // Once the brand owns enough stored clips, scenes use those and no new stock search is made.
+    if ((process.env["LIBRARY_ONLY"] ?? "on").trim().toLowerCase() !== "off" && ctx.brandId) {
+      const min = Math.max(0, Number(process.env["LIBRARY_CLIPS_MIN"] ?? 40) || 0);
+      const { count } = await a.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brandId).eq("kind", "broll").in("source", ["pixabay", "pexels"]);
+      if ((count ?? 0) >= min) return null;
+    }
     let q = queryFrom(ctx.idea, 4);
     if (!q) return null;
     type Cand = { id: string; url: string; score: number; page: string; author: string; duration: number; tags: string };

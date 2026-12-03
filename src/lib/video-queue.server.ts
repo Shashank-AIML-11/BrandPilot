@@ -286,7 +286,11 @@ async function photoFor(
     seed: `${item.type}|${item.title ?? ""}|${item.summary ?? ""}`,
   });
   if (scene) return scene;
-  const { reuseOrGenerate } = await import("@/lib/media-library.server");
+  const { reuseOrGenerate, libraryFirst, storedPhotoOnly } = await import("@/lib/media-library.server");
+  if (libraryFirst()) {
+    const stored = await storedPhotoOnly(admin as never, { userId: item.user_id, brandId: item.brand_id ?? null, kind: "photo", aspect, text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}` });
+    if (stored) return stored;
+  }
   const result = await reuseOrGenerate(
     admin as never,
     {

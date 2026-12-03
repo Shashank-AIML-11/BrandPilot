@@ -182,3 +182,23 @@ export async function reuseOrGenerate(
   }
   return { bytes, path, reused: false };
 }
+
+
+/** LIBRARY_ONLY (default on): content uses the brand's stored photos and clips first and only searches or pays for new ones when the library has nothing usable. */
+export const libraryFirst = () => (process.env["LIBRARY_ONLY"] ?? "on").trim().toLowerCase() !== "off";
+
+/**
+ * A stored photo for this context, never generating anything: the closest tag match, otherwise the brand's
+ * least-used stored photo. Null when the brand has no stored photo at all.
+ */
+export async function storedPhotoOnly(admin: Admin, ctx: MediaContext): Promise<Uint8Array | null> {
+  try {
+    const r = await reuseOrGenerate(admin, ctx, async () => {
+      throw new Error("library-only");
+    }).catch(() => null);
+    if (r?.reused) return r.bytes;
+    return await bestStoredPhoto(admin, ctx);
+  } catch {
+    return null;
+  }
+}

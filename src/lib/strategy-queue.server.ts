@@ -59,7 +59,7 @@ export interface Row {
   /** Set only once a real measurement has been rolled up; null = never measured. */
   metrics_updated_at?: string | null;
   /** The pillar, hook style and poster template the Brand Brain chose for this piece. */
-  style_meta?: { pillar?: string; hook?: string; template?: string } | null;
+  style_meta?: { pillar?: string; hook?: string; template?: string; repeat?: boolean } | null;
 }
 
 /** Customers matter more than reach: a WhatsApp tap (an enquiry) is worth far more than a like or a view. */
@@ -99,7 +99,8 @@ export async function attachOutcomes<T extends Row>(admin: AdminClient, rows: T[
  * defaults to 0, so an unmeasured or unmeasurable post would otherwise look like a flop.
  */
 export function measuredRows<T extends Row>(rows: T[]): T[] {
-  return rows.filter((r) => !!r.metrics_updated_at);
+  // Repeat posts (the same card posted again) are not new evidence: counting them would double-count one card.
+  return rows.filter((r) => !!r.metrics_updated_at && !r.style_meta?.repeat);
 }
 
 function intEnv(name: string, fallback: number): number {

@@ -181,7 +181,7 @@ export async function runAutoGeneration(admin: Admin, now = new Date()) {
           const { data: job, error: jobError } = await admin
             .from("content_generation_jobs")
             .insert({
-              user_id: userId, brand_id: b.id, month, pending_dates: activeDates,
+              user_id: userId, brand_id: b.id, month, pending_dates: activeDates, week_start: weekDates[0],
               days_total: activeDates.length, days_done: 0, status: "pending",
               content_plan: contentPlan, error: null,
             })

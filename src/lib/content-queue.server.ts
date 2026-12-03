@@ -21,10 +21,17 @@ const DAYS_PER_CYCLE = 7;
 /** Email the user once when a job has just finished. Never breaks generation. */
 async function notifyIfDone(
   admin: AdminClient,
-  job: { id: string; user_id: string; brand_id?: string | null },
+  job: { id: string; user_id: string; brand_id?: string | null; week_start?: string | null },
   status: string,
 ) {
   if (status !== "completed") return;
+  try {
+    // Weekly posting allocation: schedule the repeat posts of this week's cards.
+    const { createRepeats } = await import("@/lib/weekly-repeats.server");
+    await createRepeats(admin as never, job as never);
+  } catch (error) {
+    console.error("[repeats] could not create repeat posts", error);
+  }
   try {
     const { notifyContentReady } = await import("@/lib/content-ready.server");
     await notifyContentReady(admin, job);

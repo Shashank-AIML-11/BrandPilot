@@ -55,6 +55,14 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
   const batchSize = opts.batch ?? BATCH;
   const { today, time } = istNow(new Date());
 
+  // Weekly repeats mirror their original card (text and media); keep them current before posting.
+  try {
+    const { syncRepeats } = await import("@/lib/weekly-repeats.server");
+    await syncRepeats(admin as never);
+  } catch (error) {
+    console.error("[publish-queue] repeat sync failed", error);
+  }
+
   // Admin Portal switch (Automation tab): when OFF, nothing is posted automatically.
   // Manual "Post now" is not affected. Read live, so it applies on the next run.
   const { getAutomationSetting } = await import("@/lib/app-settings.server");

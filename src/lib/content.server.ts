@@ -1,4 +1,6 @@
 import { engagementContext } from "@/lib/engagement-intel";
+import { generationDays, weekdayIndex } from "@/lib/weekly-posting";
+
 export interface BrandRow {
   business_name: string;
   website: string;
@@ -212,33 +214,18 @@ export function flatDailyQuota(dates: string[]): Record<string, DailyContentQuot
 }
 
 /**
- * One generation = 7 consecutive days. The 11 content types (one piece each) sit on the weekday where
- * they work best, so every weekday of the week gets content whichever day the week starts on:
- *   Mon  LinkedIn + X          (strongest B2B day)
- *   Tue  Carousel + Facebook   (education and saves)
- *   Wed  Instagram Reel        (mid-week demo reel)
- *   Thu  Instagram post        (offer and proof)
- *   Fri  Product video + YouTube Short + TikTok   (one video reused across channels)
- *   Sat  X post                (light day)
- *   Sun  Blog + Pinterest      (search and evergreen pieces)
- * Media is shared between pieces on the same day (the Friday videos are one render; LinkedIn/X etc. share
- * one image), which keeps AI cost low. Index 0 = Monday.
+ * One generation = 7 consecutive days with ONE card of each of the 11 types. The cards sit on the weekday
+ * where each type is FIRST posted in the weekly allocation (WEEKLY_POSTING in weekly-posting.ts):
+ *   Mon  LinkedIn + X + Instagram Reel + Facebook
+ *   Tue  Carousel + Instagram post + Pinterest
+ *   Wed  Product video + YouTube Short
+ *   Thu  TikTok video
+ *   Sun  Blog
+ * Fri and Sat have no new card: on those days (and on the later days of every card) the cards are posted
+ * again as repeats, created when the generation finishes (weekly-repeats.server.ts). Media is shared between
+ * pieces generated on the same day, which keeps AI cost low. Index 0 = Monday.
  */
-export const WEEK_PLAN: ContentType[][] = [
-  ["linkedin_post"],
-  ["carousel", "facebook_post"],
-  ["instagram_reel"],
-  ["instagram_post"],
-  ["product_service_video", "youtube_short", "tiktok_video"],
-  ["twitter_post"],
-  ["blog", "pinterest"],
-];
-
-/** 0 = Monday ... 6 = Sunday, for an ISO date (YYYY-MM-DD). */
-function weekdayIndex(date: string): number {
-  const t = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(t) ? (new Date(t).getUTCDay() + 6) % 7 : 0;
-}
+export const WEEK_PLAN: ContentType[][] = generationDays() as ContentType[][];
 
 /** Quota for the given dates following WEEK_PLAN by weekday. */
 export function weeklyContentPlan(dates: string[]): Record<string, DailyContentQuota> {

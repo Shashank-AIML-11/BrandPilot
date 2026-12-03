@@ -1348,7 +1348,7 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
       .delete()
       .eq("user_id", context.userId)
       .eq("brand_id", brand.id)
-      .in("scheduled_date", scheduledDates)
+      .in("scheduled_date", dates)
       .eq("calendar_hidden", false)
       .or(NOT_CAMPAIGN)
       .neq("status", "posted");
@@ -1369,6 +1369,7 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
         brand_id: brand.id,
         month: jobMonth,
         pending_dates: scheduledDates,
+        week_start: dates[0] ?? null,
         days_total: scheduledDates.length,
         days_done: 0,
         status: "pending",

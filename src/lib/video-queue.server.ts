@@ -96,6 +96,34 @@ async function templateNeedsNoPhoto(admin: AdminClient, itemId: string): Promise
   }
 }
 
+/**
+ * A photo for a post whose template needs none: the brand's own stored photos only (a close match first, then the
+ * best stored one). Never generates, so it costs nothing. Null when the brand has no stored photo.
+ */
+async function libraryOnlyPhoto(
+  admin: AdminClient,
+  item: { user_id: string; brand_id?: string | null; title?: string | null; summary?: string | null; image_prompt?: string | null },
+  aspect: string,
+): Promise<Uint8Array | null> {
+  const ctx = {
+    userId: item.user_id,
+    brandId: item.brand_id ?? null,
+    kind: "photo" as const,
+    aspect,
+    text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}`,
+  };
+  try {
+    const { reuseOrGenerate, bestStoredPhoto } = await import("@/lib/media-library.server");
+    const r = await reuseOrGenerate(admin as never, ctx, async () => {
+      throw new Error("library-only");
+    }).catch(() => null);
+    if (r?.reused) return r.bytes;
+    return await bestStoredPhoto(admin as never, ctx);
+  } catch {
+    return null;
+  }
+}
+
 /** Counts a failed image attempt and keeps the reason on the post (shown in Admin > Brain). Never throws. */
 async function noteImageFailure(admin: AdminClient, id: string, error: unknown): Promise<void> {
   try {
@@ -163,6 +191,16 @@ async function designPoster(
       template = meta?.template ?? null;
     } catch {
       template = null;
+    }
+    // A type-only template would hide a stored photo the brand already has: use a photo layout instead
+    // (the myth/fact layout keeps its own look). The words stay the same.
+    if (photo && template && template !== "myth_fact") {
+      const { posterTemplate } = await import("@/lib/poster-templates");
+      if (posterTemplate(template)?.photo === "no") {
+        const withPhoto = ["hero_gradient", "color_block", "split_photo", "spotlight_chips", "polaroid", "circle_ring"];
+        const sum = [...item.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+        template = withPhoto[sum % withPhoto.length]!;
+      }
     }
     let fellBack = "";
     const designed = await composePoster({
@@ -785,9 +823,11 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
         // First of the group to render today — generate once, upload to
         // the SHARED path (not a per-item path) so siblings can find it.
         const brand = await loadBrand(admin, item.user_id, item.brand_id);
-        const photo = (forcePlain || (await templateNeedsNoPhoto(admin, item.id)))
+        const photo = forcePlain
           ? null
-          : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
+          : (await templateNeedsNoPhoto(admin, item.id))
+            ? (await savedPhoto(admin, item as never)) ?? (await libraryOnlyPhoto(admin, item as never, aspectForType(item.type)))
+            : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
               admin,
               item as never,
               imagePromptFor(item as never, brand as never),
@@ -853,9 +893,11 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
       // Not in the shared group (pinterest, video thumbnails) — generate
       // its own unique image as before.
       const brand = await loadBrand(admin, item.user_id, item.brand_id);
-      const photo = (forcePlain || (await templateNeedsNoPhoto(admin, item.id)))
+      const photo = forcePlain
         ? null
-        : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
+        : (await templateNeedsNoPhoto(admin, item.id))
+          ? (await savedPhoto(admin, item as never)) ?? (await libraryOnlyPhoto(admin, item as never, aspectForType(item.type)))
+          : (await savedPhoto(admin, item as never)) ?? (await assetPhoto(admin, item)) ?? await photoFor(
             admin,
             item as never,
             imagePromptFor(item as never, brand as never),

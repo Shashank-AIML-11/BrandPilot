@@ -119,7 +119,10 @@ export function posterCopyFor(
   };
   const rawCopy = String(item.image_prompt ?? "");
   // The writer sometimes separates the parts with a single "|" instead of "||".
-  const parts = rawCopy.split(rawCopy.includes("||") ? "||" : /\s\|\s/).map((p) => p.trim()).filter(Boolean);
+  // It also puts the labels inline ("HEADLINE: Create Content Easily| POINT 1: 44 types monthly | POINT 2: ..."),
+  // so a label that starts a part is a separator too.
+  const labelled = rawCopy.replace(/\s*\|?\s*\b(?:point|pt|feature|benefit)\s*\d\s*[:.\-–)]\s*/gi, " || ").replace(/\s*\|?\s*\b(?:cta|call to action)\s*[:.\-–)]\s*/gi, " || ");
+  const parts = (labelled.includes("||") ? labelled.split("||") : labelled.split(/\s\|\s|\|/)).map((p) => p.trim().replace(/[|]+$/g, "").trim()).filter(Boolean);
   const pointsOf = (list: string[]) => list.map((f) => clip(f, 6)).filter(Boolean);
   const candidate = parts.length >= 3 ? pointsOf(parts.slice(1, parts.length >= 5 ? -1 : undefined).slice(0, 3)) : [];
   // Only trust the structured copy when real points survived; otherwise use the post's own title and summary.

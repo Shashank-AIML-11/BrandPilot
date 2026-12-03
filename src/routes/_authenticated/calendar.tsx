@@ -42,6 +42,7 @@ import { CampaignDialog } from "@/components/campaign-dialog";
 import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -197,6 +198,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
    */
   const isRoot = Boolean(me?.isRoot);
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [confirmGenerate, setConfirmGenerate] = useState(false);
   // The root (owner) account can select and post any card: any date, reviewed or not,
   // with Autopost on or off. Failed cards still have nothing to post.
   const canPostNow = (item: ContentItem) =>
@@ -1005,7 +1007,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
           <Button
             size="sm"
             className="h-8 text-xs"
-            onClick={generateMonth}
+            onClick={() => setConfirmGenerate(true)}
             // Disabled once this week has content (hover shows why); Refresh Calendar re-enables it.
             title={
               weekGenerated && !isRoot
@@ -1490,6 +1492,20 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       </Sheet>
 
       {postDialog}
+      <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Generate content for {`${format(targetWeekStart, "d MMM")} – ${format(targetWeekEnd, "d MMM yyyy")}`}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This writes and creates the posts, images and videos for the week. Keep this tab open until every day finishes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setConfirmGenerate(false); void generateMonth(); }}>Continue</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {isRoot && campaign && <CampaignDialog open={campaignOpen} onOpenChange={setCampaignOpen} brandId={scope.brandId} />}
       <ContentDetailDialog
         item={detail}

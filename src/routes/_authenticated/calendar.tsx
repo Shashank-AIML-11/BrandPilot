@@ -651,7 +651,8 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       const { error } = await supabase
         .from("content_items")
         .update({ reviewed_at: new Date().toISOString() } as never)
-        .eq("id", item.id);
+        // Weekly repeats of a card are the same content, so reviewing the card reviews them too.
+        .or(`id.eq.${item.id},and(repeat_of.eq.${item.id},reviewed_at.is.null)`);
       setFinishing(false);
       if (error) {
         toast.error(error.message);

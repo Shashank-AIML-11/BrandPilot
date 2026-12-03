@@ -52,7 +52,7 @@ export function mediaReadyFor(row: Pick<Item, "type" | "image_url" | "video_url"
 const MIRRORED = [
   "title", "summary", "body", "caption", "hashtags", "image_prompt", "image_url", "video_script",
   "video_url", "voiceover_url", "video_status", "carousel_slides", "carousel_image_urls", "platforms",
-  "autopost", "reviewed_at",
+  "autopost",
 ] as const;
 
 export interface FinishedJob {
@@ -147,6 +147,8 @@ export async function syncRepeats(admin: Admin, userId?: string): Promise<{ upda
       if (JSON.stringify(r[k] ?? null) !== JSON.stringify(o[k] ?? null)) patch[k] = o[k] ?? null;
     }
     if (r.title === REPEAT_PLACEHOLDER_TITLE) patch["enabled"] = o.enabled;
+    // Reviewing the original reviews its repeats. One way only: a repeat reviewed on its own stays reviewed.
+    if (o.reviewed_at && !r.reviewed_at) patch["reviewed_at"] = o.reviewed_at;
     if (!Object.keys(patch).length) continue;
     const { error } = await admin.from("content_items").update(patch as never).eq("id", r.id).eq("status", "scheduled");
     if (error) console.error("[repeats] sync failed", r.id, error.message);

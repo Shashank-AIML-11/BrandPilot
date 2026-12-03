@@ -16,7 +16,8 @@
  *   EXPLAINER_IMAGES    on (default) | off   — pictures for photo/illustration layouts
  *   EXPLAINER_MAX_IMAGES  max fal/stock pictures per video (default 2)
  *   EXPLAINER_MAX_BROLL   max stock video clips (Pixabay) per video (default 3; needs PIXABAY_API_KEY)
- *   EXPLAINER_MUSIC_URL optional public mp3 link for background music
+ *   EXPLAINER_MUSIC_URL optional public mp3 link for background music (also joins the random pool below)
+ *   Music pool: every .mp3 in the content-media bucket folder music/ (upload more there; one is picked per video).
  *
  * Not live-tested against Shotstack: if it rejects a field, its exact message is shown on the video card.
  */
@@ -64,6 +65,37 @@ export interface ExplainerInput {
   language?: SpokenLang | null;
   /** The brand's chosen voice-over voice (Brand Profile). Empty = the app-wide default. */
   voiceStyle?: string | null;
+  /** Background track chosen for this video (set by submitExplainerRender). */
+  musicUrl?: string | null;
+}
+
+let musicCache: { at: number; urls: string[] } | null = null;
+/** All usable background tracks: .mp3 files in content-media/music/ plus EXPLAINER_MUSIC_URL. Cached for 10 minutes. */
+async function musicPool(): Promise<string[]> {
+  if (musicCache && Date.now() - musicCache.at < 10 * 60_000) return musicCache.urls;
+  const urls: string[] = [];
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const bucket = supabaseAdmin.storage.from("content-media");
+    const { data } = await bucket.list("music", { limit: 100 });
+    for (const f of data ?? []) {
+      if (/\.mp3$/i.test(f.name)) urls.push(bucket.getPublicUrl(`music/${f.name}`).data.publicUrl);
+    }
+  } catch (e) {
+    console.warn("[explainer] music list failed:", e instanceof Error ? e.message : e);
+  }
+  const env = process.env["EXPLAINER_MUSIC_URL"]?.trim();
+  if (env && !urls.includes(env)) urls.push(env);
+  musicCache = { at: Date.now(), urls };
+  return urls;
+}
+/** Random but stable per video: the same item always gets the same track, so a retried render does not change it. */
+export async function pickMusic(seed: string): Promise<string | null> {
+  const pool = await musicPool();
+  if (!pool.length) return null;
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return pool[h % pool.length] ?? null;
 }
 
 const H = (process.env["EXPLAINER_ASPECT"] ?? "9:16").trim() === "4:5" ? 900 : 1280;
@@ -721,7 +753,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   if (imageClips.length) tracks.push({ clips: imageClips });
   tracks.push({ clips: [{ asset: dottedBackground(T), start: 0, length: "end", width: W, height: H }] });
 
-  const music = process.env["EXPLAINER_MUSIC_URL"]?.trim();
+  const music = (input.musicUrl ?? process.env["EXPLAINER_MUSIC_URL"])?.trim();
   return {
     timeline: {
       background: "#f5f6fa",
@@ -738,6 +770,7 @@ export async function submitExplainerRender(input: ExplainerInput): Promise<stri
   }
   const { spendGuard, recordSpend } = await import("@/lib/spend-guard.server");
   await spendGuard("shotstack_render"); // refuses (at no cost) once today's limit is reached
+  if (input.musicUrl === undefined) input = { ...input, musicUrl: await pickMusic(`${input.item.id}:${new Date().toISOString().slice(0, 10)}`) };
   const send = (embedFont: boolean) => {
     const body = JSON.stringify(buildTimeline(input, embedFont));
     console.log(`[explainer] render request ${Math.round(body.length / 1024)} KB (embedded font: ${embedFont})`);

@@ -192,15 +192,28 @@ describe("whole numbers, list counts, channels and weak headlines", () => {
     expect(numbersAllowed(withoutListCounts("5 quick tips and 3 ways"), "nothing")).toBe(true);
     expect(numbersAllowed(withoutListCounts("7 cups a week"), "nothing")).toBe(false);
   });
+  it("puts each content type on its planned weekday, whichever day the week starts", () => {
+    const mon = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
+    const plan = weeklyContentPlan(mon);
+    expect(plan["2026-12-07"]!.linkedin_post).toBe(1);
+    expect(plan["2026-12-08"]!.carousel).toBe(1);
+    expect(plan["2026-12-09"]!.instagram_reel).toBe(1);
+    expect(plan["2026-12-13"]!.blog).toBe(1);
+    const thu = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16"];
+    const p2 = weeklyContentPlan(thu);
+    const total = Object.values(p2).reduce((n, q) => n + Object.values(q).reduce((a, b) => a + b, 0), 0);
+    expect(total).toBe(11);
+    expect(p2["2026-12-11"]!.youtube_short).toBe(1);
+  });
   it("plans TikTok only when the brand has a TikTok handle", () => {
     const dates = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
     const a = weeklyContentPlan(dates);
     withoutUnavailableChannels(a, { social_handles: { instagram: "x" } } as never);
     expect(Object.values(a).some((q) => q.tiktok_video > 0)).toBe(false);
-    expect(a["2026-12-12"]!.product_service_video).toBe(1);
+    expect(a["2026-12-11"]!.product_service_video).toBe(1);
     const b = weeklyContentPlan(dates);
     withoutUnavailableChannels(b, { social_handles: { TikTok: "x" } } as never);
-    expect(b["2026-12-12"]!.tiktok_video).toBe(1);
+    expect(b["2026-12-11"]!.tiktok_video).toBe(1);
   });
   it("uses the title when the poster headline is only a label", () => {
     const c = posterCopyFor({ title: "First-Time Gift Givers, Avoid the Common Mistake", summary: "", image_prompt: "Checklist || Pick a size || Check the finish || Add a note" }, { website: "" });

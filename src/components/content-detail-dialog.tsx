@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { publishContentItem } from "@/lib/channels.functions";
+import { rejectContentItem, rewriteContentItemText, REWRITES_PER_CARD } from "@/lib/content-review.functions";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Send, Trash2, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, Send, Trash2, TriangleAlert, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cachedMediaUrl, signedMediaUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
@@ -172,6 +173,26 @@ export function ContentDetailDialog({
   });
 
   const publish = useServerFn(publishContentItem);
+  const rejectFn = useServerFn(rejectContentItem);
+  const rewriteFn = useServerFn(rewriteContentItemText);
+
+  const reject = useMutation({
+    mutationFn: () => rejectFn({ data: { itemId: item!.id } }),
+    onSuccess: () => {
+      toast.success("Card rejected");
+      invalidate();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const rewrite = useMutation({
+    mutationFn: () => rewriteFn({ data: { itemId: item!.id } }),
+    onSuccess: (r) => {
+      toast.success(r.left === null ? "Text rewritten" : `Text rewritten (${r.left} left this week)`);
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const post = useMutation({
     mutationFn: async () => {
@@ -254,6 +275,34 @@ export function ContentDetailDialog({
                 </>
               )}
             </div>
+            {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && item.status !== "draft" && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  title={`Rewrite only the text, keeping the picture/video (${REWRITES_PER_CARD} per card per week)`}
+                  onClick={() => rewrite.mutate()}
+                  disabled={rewrite.isPending || reject.isPending}
+                >
+                  {rewrite.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                  Rewrite text
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  title="Remove this card and its weekly repeats"
+                  onClick={() => {
+                    if (window.confirm("Reject this card? It and its repeats this week will be removed.")) reject.mutate();
+                  }}
+                  disabled={reject.isPending || rewrite.isPending}
+                >
+                  {reject.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                  Reject
+                </Button>
+              </>
+            )}
             {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && (
               <Button size="sm" className="shrink-0" onClick={() => onFinishReview(item)} disabled={finishing}>
                 {finishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}

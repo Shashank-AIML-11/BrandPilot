@@ -804,3 +804,72 @@ export const deleteLibraryItem = createServerFn({ method: "POST" })
     await db.from("brand_media").delete().eq("id", data.id);
     return { ok: true as const };
   });
+
+/**
+ * Admin "Library" tab: copies the plain photos of earlier posts (made before the poster layer existed, so no text is
+ * drawn on them) into the brand library, so they are reused instead of paying for new ones. Skips files already
+ * in the library (same file fingerprint). Does a small batch per call; call again until `remaining` is 0.
+ */
+export const backfillRawPhotos = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ brandId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { extractTags } = await import("@/lib/media-library.server");
+    const { aspectForType } = await import("@/lib/content.server");
+    const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const bucket = supabaseAdmin.storage.from("content-media");
+
+    const { data: brand } = await db.from("brand_profiles").select("id, user_id").eq("id", data.brandId).maybeSingle();
+    if (!brand) throw new Error("Brand not found");
+    const userId = (brand as { user_id: string }).user_id;
+
+    // fingerprints of files already in this brand's library
+    const have = new Set<string>();
+    const listAll = async (folder: string) => {
+      const out: Array<{ name: string; metadata?: { eTag?: string } | null }> = [];
+      for (let offset = 0; offset < 5000; offset += 1000) {
+        const { data: page } = await bucket.list(folder, { limit: 1000, offset });
+        const list = (page ?? []) as Array<{ name: string; metadata?: { eTag?: string } | null }>;
+        out.push(...list);
+        if (list.length < 1000) break;
+      }
+      return out;
+    };
+    for (const f of await listAll(`library/${userId}/${data.brandId}`)) if (f.metadata?.eTag) have.add(f.metadata.eTag);
+    const mine = new Map((await listAll(userId)).map((f) => [`${userId}/${f.name}`, f.metadata?.eTag ?? ""]));
+
+    const { data: rows } = await db
+      .from("content_items")
+      .select("id, type, title, summary, image_prompt, image_url")
+      .eq("brand_id", data.brandId)
+      .not("image_url", "is", null)
+      .neq("type", "blog")
+      .filter("style_meta->>design", "is", null)
+      .order("scheduled_date", { ascending: true })
+      .limit(1000);
+    type Row = { id: string; type: string; title: string | null; summary: string | null; image_prompt: string | null; image_url: string };
+    const todo: Row[] = [];
+    const seen = new Set<string>();
+    for (const r of (rows ?? []) as Row[]) {
+      const tag = mine.get(r.image_url) ?? "";
+      if (!tag || have.has(tag) || seen.has(tag)) continue; // already stored, or the same file used by sibling posts
+      seen.add(tag);
+      todo.push(r);
+    }
+
+    let copied = 0;
+    for (const r of todo.slice(0, 20)) {
+      const dest = `library/${userId}/${data.brandId}/photo-${crypto.randomUUID()}.png`;
+      const cp = await bucket.copy(r.image_url, dest);
+      if (cp.error) continue;
+      const text = `${r.title ?? ""} ${r.image_prompt ?? ""} ${r.summary ?? ""}`;
+      await db.from("brand_media").insert({
+        user_id: userId, brand_id: data.brandId, kind: "photo", aspect: aspectForType(r.type), storage_path: dest,
+        prompt: text.slice(0, 500), tags: extractTags(text), source: null, used_count: 0, last_used_at: "2000-01-01T00:00:00.000Z",
+      });
+      copied += 1;
+    }
+    return { copied, remaining: Math.max(0, todo.length - copied), alreadyStored: (rows ?? []).length - todo.length };
+  });

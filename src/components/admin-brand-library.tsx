@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Trash2, Play } from "lucide-react";
-import { getBrandLibrary, deleteLibraryItem } from "@/lib/admin.functions";
+import { getBrandLibrary, deleteLibraryItem, backfillRawPhotos } from "@/lib/admin.functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +21,8 @@ const kindLabel = (k: string) => (k === "broll" ? "Clip" : k === "photo" ? "Phot
 export function AdminBrandLibrary() {
   const load = useServerFn(getBrandLibrary);
   const remove = useServerFn(deleteLibraryItem);
+  const backfill = useServerFn(backfillRawPhotos);
+  const [filling, setFilling] = useState("");
   const qc = useQueryClient();
   const [brandId, setBrandId] = useState("");
   const [kind, setKind] = useState<"all" | "photo" | "broll" | "art" | "video">("all");
@@ -45,6 +47,24 @@ export function AdminBrandLibrary() {
           {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
         </select>
         {isFetching && <Loader2 className="h-4 w-4 animate-spin" />}
+        {brandId && (
+          <Button variant="outline" size="sm" disabled={Boolean(filling)} onClick={async () => {
+            let total = 0;
+            try {
+              for (let round = 0; round < 30; round += 1) {
+                setFilling(`Saving earlier photos (${total} added)...`);
+                const r = await backfill({ data: { brandId } });
+                total += r.copied;
+                if (!r.remaining || !r.copied) break;
+              }
+              setFilling(`Done: ${total} earlier photos added to the library.`);
+            } catch (e) {
+              setFilling(`Stopped after ${total}: ${e instanceof Error ? e.message : "error"}`);
+            }
+            qc.invalidateQueries({ queryKey: ["admin-brand-library"] });
+          }}>{filling && filling.startsWith("Saving") ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}Save earlier photos to library</Button>
+        )}
+        {filling && <span className="text-sm text-muted-foreground">{filling}</span>}
         {chosen && <span className="text-sm text-muted-foreground">{count("photo")} photos, {count("broll")} clips, {count("art")} artwork, {count("video")} finished videos stored. Showing the newest 300.</span>}
       </div>
       {!brandId && <p className="text-sm text-muted-foreground">Choose a brand to see its stored photos and clips. These are reused for that brand's content before any new search or AI image or clip is paid for.</p>}

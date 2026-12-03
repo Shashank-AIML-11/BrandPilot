@@ -85,6 +85,7 @@ describe("pattern library", () => {
 });
 
 import { brandContext, withoutCarousels, weeklyContentPlan } from "@/lib/content.server";
+import { WEEKLY_POSTING } from "@/lib/weekly-posting";
 
 describe("brand profile coverage", () => {
   it("passes every filled profile field into the writer's brand context", () => {
@@ -102,12 +103,17 @@ describe("brand profile coverage", () => {
   it("never mixes languages even when the audience speaks Hindi", () => {
     expect(brandContext({ business_name: "x", languages: "Hindi, English", social_handles: null } as never)).not.toContain("Hinglish");
   });
-  it("gives every day of the week content even with carousels off", () => {
+  it("posts something every day of the week even with carousels off", () => {
     delete process.env["CAROUSEL_ENABLED"];
+    // The allocation is by weekday: a day with no new card (Fri, Sat) is filled by repeats of earlier cards.
+    for (let d = 0; d < 7; d++) {
+      expect(WEEKLY_POSTING[d]!.some((t) => t !== "carousel"), `weekday ${d}`).toBe(true);
+    }
     const dates = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"];
     const plan = weeklyContentPlan(dates);
     withoutCarousels(plan);
-    for (const d of dates) expect(Object.values(plan[d]!).some((n) => n > 0), d).toBe(true);
+    const total = Object.values(plan).reduce((n, q) => n + Object.values(q).reduce((a, b) => a + b, 0), 0);
+    expect(total).toBe(10); // one card of every type except the carousel
   });
 });
 
@@ -192,28 +198,32 @@ describe("whole numbers, list counts, channels and weak headlines", () => {
     expect(numbersAllowed(withoutListCounts("5 quick tips and 3 ways"), "nothing")).toBe(true);
     expect(numbersAllowed(withoutListCounts("7 cups a week"), "nothing")).toBe(false);
   });
-  it("puts each content type on its planned weekday, whichever day the week starts", () => {
+  it("generates each content type on the weekday it is first posted, whichever day the week starts", () => {
     const mon = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
     const plan = weeklyContentPlan(mon);
     expect(plan["2026-12-07"]!.linkedin_post).toBe(1);
+    expect(plan["2026-12-07"]!.instagram_reel).toBe(1);
     expect(plan["2026-12-08"]!.carousel).toBe(1);
-    expect(plan["2026-12-09"]!.instagram_reel).toBe(1);
+    expect(plan["2026-12-09"]!.product_service_video).toBe(1);
+    expect(plan["2026-12-10"]!.tiktok_video).toBe(1);
+    expect(Object.values(plan["2026-12-11"]!).every((n) => n === 0)).toBe(true); // Friday: repeats only
     expect(plan["2026-12-13"]!.blog).toBe(1);
     const thu = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16"];
     const p2 = weeklyContentPlan(thu);
     const total = Object.values(p2).reduce((n, q) => n + Object.values(q).reduce((a, b) => a + b, 0), 0);
     expect(total).toBe(11);
-    expect(p2["2026-12-11"]!.youtube_short).toBe(1);
+    expect(p2["2026-12-10"]!.tiktok_video).toBe(1); // Thursday
+    expect(p2["2026-12-14"]!.linkedin_post).toBe(1); // the next Monday
   });
   it("plans TikTok only when the brand has a TikTok handle", () => {
     const dates = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
     const a = weeklyContentPlan(dates);
     withoutUnavailableChannels(a, { social_handles: { instagram: "x" } } as never);
     expect(Object.values(a).some((q) => q.tiktok_video > 0)).toBe(false);
-    expect(a["2026-12-11"]!.product_service_video).toBe(1);
+    expect(a["2026-12-09"]!.product_service_video).toBe(1);
     const b = weeklyContentPlan(dates);
     withoutUnavailableChannels(b, { social_handles: { TikTok: "x" } } as never);
-    expect(b["2026-12-11"]!.tiktok_video).toBe(1);
+    expect(b["2026-12-10"]!.tiktok_video).toBe(1);
   });
   it("uses the title when the poster headline is only a label", () => {
     const c = posterCopyFor({ title: "First-Time Gift Givers, Avoid the Common Mistake", summary: "", image_prompt: "Checklist || Pick a size || Check the finish || Add a note" }, { website: "" });

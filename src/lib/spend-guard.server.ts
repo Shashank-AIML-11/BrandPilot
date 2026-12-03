@@ -8,6 +8,8 @@
  *   SHOTSTACK_DAILY_RENDER_CAP  default 6     Shotstack video renders per day ("off" = no limit)
  *   PIXABAY_DAILY_CALL_CAP      default 80    Pixabay API searches per day (free, but kept polite)
  *
+ * In production (VERCEL_ENV=production) every cap is off unless ENFORCE_SPEND_CAPS=on. Usage is still recorded.
+ *
  * If the database cannot be read, the call is allowed (and the problem logged) so a missing table
  * never stops content generation.
  */
@@ -51,7 +53,15 @@ async function admin() {
   return supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
 }
 
+/** Production serves paying customers, so there are no daily caps there. Set ENFORCE_SPEND_CAPS=on to turn them back on. */
+export function capsDisabled(): boolean {
+  const forced = (process.env["ENFORCE_SPEND_CAPS"] ?? "").trim().toLowerCase();
+  if (forced === "on" || forced === "true") return false;
+  return process.env["VERCEL_ENV"] === "production";
+}
+
 export async function spendGuard(kind: SpendKind): Promise<void> {
+  if (capsDisabled()) return;
   const rule = RULES[kind];
   const raw = (process.env[rule.env] ?? "").trim().toLowerCase();
   if (raw === "off") return;

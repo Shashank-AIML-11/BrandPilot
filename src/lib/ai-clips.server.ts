@@ -73,7 +73,8 @@ export async function makeAiClip(admin: unknown, ctx: Ctx, exclude?: Set<string>
     const a = admin as SupabaseClient;
     // Root accounts have no weekly limit (the daily fal video cap still applies). Everyone else: VEO_CLIPS_PER_WEEK.
     const root = (process.env["VEO_UNLIMITED_ROOT"] ?? "on").trim().toLowerCase() !== "off" && (await isRootUser(a, ctx.userId));
-    if (!root) {
+    const uncapped = (await import("@/lib/spend-guard.server")).capsDisabled();
+    if (!root && !uncapped) {
       const perWeek = Math.max(0, Number(process.env["VEO_CLIPS_PER_WEEK"] ?? 1) || 0);
       const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
       const { count } = await a.from("brand_media").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brandId).eq("source", "veo").gte("created_at", since);

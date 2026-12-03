@@ -3,7 +3,7 @@
  *
  * Env vars:
  *   RESEND_API_KEY   required. Without it emails are skipped (and logged).
- *   EMAIL_FROM       optional, default "LOVIZA <billing@loviza.click>". The sending
+ *   EMAIL_FROM       optional, default "LOVIZA <admin@loviza.click>". The sending
  *                    domain must be verified in Resend.
  *   PUBLIC_APP_URL   optional, default "https://app.loviza.click". Base for the Renew link.
  */
@@ -30,13 +30,15 @@ export async function sendEmail(params: {
     return { ok: false, skipped: true, error: "RESEND_API_KEY is not set" };
   }
 
-  const from = process.env["EMAIL_FROM"] ?? "LOVIZA <billing@loviza.click>";
+  const from = process.env["EMAIL_FROM"] ?? "LOVIZA <admin@loviza.click>";
+  const replyTo = process.env["EMAIL_REPLY_TO"]?.trim() || "admin@loviza.click";
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from,
+        reply_to: replyTo,
         to: [params.to],
         subject: params.subject,
         html: params.html,
@@ -185,5 +187,60 @@ ${
 
 Calendar: ${calendarUrl}
 (You will be asked to sign in. Only your own account can see this calendar.)`;
+  return { subject, html, text };
+}
+
+export interface PaymentReceiptInput {
+  name?: string | null;
+  planName: string;
+  /** "monthly" | "annual" | "one-time" */
+  cycle: string;
+  amountInr: number;
+  listAmountInr?: number | null;
+  discountPercent?: number | null;
+  orderId: string;
+  paymentId: string;
+  /** Pre-formatted, e.g. "5 Dec 2026". */
+  paidOn: string;
+  validUntil: string;
+}
+
+const inr = (n: number) => `Rs. ${n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/** Bill sent once after a successful payment. */
+export function paymentReceiptEmail(input: PaymentReceiptInput) {
+  const hello = input.name ? `Hi ${escapeHtml(input.name)},` : "Hi,";
+  const textHello = input.name ? `Hi ${input.name},` : "Hi,";
+  const subject = `Payment received: LOVIZA ${input.planName} (${inr(input.amountInr)})`;
+  const rows: Array<[string, string]> = [
+    ["Plan", `${input.planName} (${input.cycle})`],
+    ...(input.listAmountInr && input.listAmountInr > input.amountInr ? ([["List price", inr(input.listAmountInr)]] as Array<[string, string]>) : []),
+    ...(input.discountPercent ? ([["Discount", `${input.discountPercent}%`]] as Array<[string, string]>) : []),
+    ["Amount paid", inr(input.amountInr)],
+    ["Paid on", input.paidOn],
+    ["Valid until", input.validUntil],
+    ["Order ID", input.orderId],
+    ["Payment ID", input.paymentId],
+  ];
+  const table = rows
+    .map(([k, v]) => `<tr><td style="padding:6px 0;color:#64748b">${escapeHtml(k)}</td><td style="padding:6px 0;text-align:right;font-weight:600">${escapeHtml(v)}</td></tr>`)
+    .join("");
+  const html = layout(
+    "Thank you, your payment is confirmed",
+    `<p style="line-height:1.6;margin:0 0 12px">${hello}</p>
+     <p style="line-height:1.6;margin:0 0 12px">We have received your payment. This email is your bill for it; please keep it for your records.</p>
+     <table role="presentation" width="100%" style="font-size:14px;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;margin:12px 0">${table}</table>
+     <p style="line-height:1.6;margin:0;font-size:13px;color:#64748b">Questions about this bill? Reply to this email or write to admin@loviza.click.</p>`,
+    "Open LOVIZA",
+    appUrl(),
+  );
+  const text = `${textHello}
+
+We have received your payment. This email is your bill; please keep it for your records.
+
+${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}
+
+Questions? Reply to this email or write to admin@loviza.click.
+${appUrl()}`;
   return { subject, html, text };
 }

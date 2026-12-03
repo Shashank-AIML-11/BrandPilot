@@ -48,6 +48,11 @@ export async function applyPlanPayment(
     cancel_razorpay_subscriptions?: string[];
   };
 
+  if (r.applied) {
+    const { sendPaymentReceipt } = await import("@/lib/payments/receipt.server");
+    await sendPaymentReceipt("plan", orderId, paymentId);
+  }
+
   if (r.applied && r.cancel_razorpay_subscriptions?.length) {
     const razorpay = await import("@/lib/payments/razorpay.server");
     for (const id of r.cancel_razorpay_subscriptions) {

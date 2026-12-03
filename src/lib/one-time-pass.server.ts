@@ -21,5 +21,9 @@ export async function applyOneTimePayment(
   });
   if (error) throw new Error(error.message);
   const r = data as { applied: boolean; expires_at: string };
+  if (r.applied) {
+    const { sendPaymentReceipt } = await import("@/lib/payments/receipt.server");
+    await sendPaymentReceipt("one-time", orderId, paymentId);
+  }
   return { applied: r.applied, expiresAt: r.expires_at };
 }

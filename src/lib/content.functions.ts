@@ -1144,10 +1144,18 @@ export const processVideoQueueNow =
             "@/lib/video-queue.server"
           );
 
-        return processVideoQueue(
+        const result = await processVideoQueue(
           supabaseAdmin,
           context.userId,
         );
+        // Repeat posts copy their original's media as soon as it is ready.
+        try {
+          const { syncRepeats } = await import("@/lib/weekly-repeats.server");
+          await syncRepeats(supabaseAdmin as never, context.userId);
+        } catch (error) {
+          console.error("[repeats] sync failed", error);
+        }
+        return result;
       },
     );
 
@@ -1482,10 +1490,17 @@ export const processGenerationQueueNow =
             "@/lib/content-queue.server"
           );
 
-        return processGenerationQueue(
+        const result = await processGenerationQueue(
           supabaseAdmin,
           context.userId,
         );
+        try {
+          const { syncRepeats } = await import("@/lib/weekly-repeats.server");
+          await syncRepeats(supabaseAdmin as never, context.userId);
+        } catch (error) {
+          console.error("[repeats] sync failed", error);
+        }
+        return result;
       },
     );
 

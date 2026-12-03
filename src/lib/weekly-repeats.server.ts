@@ -112,17 +112,25 @@ export async function createRepeats(admin: Admin, job: FinishedJob): Promise<num
   if (!rows.length) return 0;
   const { error } = await admin.from("content_items").insert(rows as never);
   if (error) throw new Error(error.message);
+  // Fill the new repeats in straight away, so they never sit on a "waiting" placeholder.
+  try {
+    await syncRepeats(admin, job.user_id);
+  } catch (e) {
+    console.error("[repeats] first sync failed", e);
+  }
   return rows.length;
 }
 
 /** Copies each original's current text and media into its unposted repeats. Cheap when nothing changed. */
-export async function syncRepeats(admin: Admin): Promise<{ updated: number }> {
-  const { data } = await admin
+export async function syncRepeats(admin: Admin, userId?: string): Promise<{ updated: number }> {
+  let query = admin
     .from("content_items")
     .select("*")
     .not("repeat_of", "is", null)
     .eq("status", "scheduled")
     .limit(300);
+  if (userId) query = query.eq("user_id", userId);
+  const { data } = await query;
   const repeats = (data ?? []) as Item[];
   if (!repeats.length) return { updated: 0 };
 

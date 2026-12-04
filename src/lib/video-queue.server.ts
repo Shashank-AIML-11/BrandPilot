@@ -276,6 +276,7 @@ async function photoFor(
   item: { user_id: string; brand_id?: string | null; type: string; title?: string | null; summary?: string | null; image_prompt?: string | null },
   prompt: string,
   aspect: Parameters<typeof generateImageBytes>[1] = "1:1",
+  stockBrand?: { business_name?: string | null; products_services?: string | null; description?: string | null } | null,
 ): Promise<Uint8Array> {
   // The brand's own product photos, restyled into fresh scenes (null when it has none or it is switched off).
   const { productSceneFor } = await import("@/lib/product-scenes.server");
@@ -300,7 +301,19 @@ async function photoFor(
       aspect,
       text: `${item.title ?? ""} ${item.image_prompt ?? ""} ${item.summary ?? ""}`,
     },
-    () => generateImageWithRetry(prompt, aspect),
+    async () => {
+      // Same order as single-image posts: a free, relevant stock photo (Pixabay/Pexels) before paying for an AI image.
+      if (stockBrand !== undefined) {
+        try {
+          const { stockPostPhoto } = await import("@/lib/stock-media.server");
+          const free = await stockPostPhoto(`${item.title ?? ""} ${item.image_prompt ?? ""}`, stockBrand);
+          if (free) return free;
+        } catch (error) {
+          console.error("[photo] stock search failed, generating instead", error);
+        }
+      }
+      return generateImageWithRetry(prompt, aspect);
+    },
   );
   return result.bytes;
 }
@@ -367,6 +380,7 @@ export async function renderCarouselSlideBytes(
           brand as never,
         ),
         "4:5",
+        (brand ?? null) as never,
       );
     } catch (error) {
       console.error("[carousel] cover photo unavailable, drawing a type-only cover", error);

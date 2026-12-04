@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Navbar } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
 import { BrandProfileBuilder } from "@/components/landing/BrandProfileBuilder";
@@ -15,6 +15,10 @@ import { Footer } from "@/components/landing/Footer";
 import { DemoModal } from "@/components/landing/DemoModal";
 
 export const Route = createFileRoute("/")({
+  // The public marketing site lives at loviza.click. This app opens at sign-in (signed-in users are sent on from there).
+  beforeLoad: () => {
+    throw redirect({ to: "/auth", search: {} as never, replace: true });
+  },
   head: () => ({
     meta: [
       { title: "LOVIZA — A month of marketing content, generated in minutes" },

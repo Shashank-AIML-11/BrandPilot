@@ -695,48 +695,90 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ["content"] });
     }
 
-    /** Move the ticked cards (and their repeats) to the chosen week, keeping each card's weekday. */
-    async function moveSelected(targetWeekStart: string) {
+    /**
+     * Move the ticked cards (and their repeats) to the earliest chosen week, keeping each card's weekday.
+     * Every further chosen week gets a copy of the same cards (a repeat stays attached to its copied original).
+     */
+    async function moveSelected(weekStarts: string[]) {
+      const weeks = [...weekStarts].sort();
+      if (weeks.length === 0) return;
       const chosen = items.filter((i) => selectedIds.has(i.id) && !isFailedItem(i));
-      const moves = new Map<string, { item: ContentItem; shift: number }>();
       let skippedPosted = 0;
+      const groups: Array<{ root: ContentItem; members: ContentItem[] }> = [];
+      const seen = new Set<string>();
       for (const item of chosen) {
         if (item.status === "posted") {
           skippedPosted += 1;
           continue;
         }
-        const weekday = (parseISO(item.scheduled_date).getDay() + 6) % 7; // 0 = Monday
-        const shift = differenceInCalendarDays(addDays(parseISO(targetWeekStart), weekday), parseISO(item.scheduled_date));
-        if (!moves.has(item.id)) moves.set(item.id, { item, shift });
-        for (const rep of items.filter((r) => r.repeat_of === item.id && r.status !== "posted")) {
-          if (!moves.has(rep.id)) moves.set(rep.id, { item: rep, shift });
-        }
+        if (seen.has(item.id)) continue;
+        const members = [item, ...items.filter((r) => r.repeat_of === item.id && r.status !== "posted" && !seen.has(r.id))];
+        for (const m of members) seen.add(m.id);
+        groups.push({ root: item, members });
       }
-      if (moves.size === 0) {
+      if (groups.length === 0) {
         toast.info(skippedPosted ? "Posted cards cannot be moved." : "Nothing to move.");
         setMoveOpen(false);
         return;
       }
+      const shiftFor = (root: ContentItem, week: string) => {
+        const weekday = (parseISO(root.scheduled_date).getDay() + 6) % 7; // 0 = Monday
+        return differenceInCalendarDays(addDays(parseISO(week), weekday), parseISO(root.scheduled_date));
+      };
+      const withoutPostTime = (meta: ContentItem["style_meta"]) => {
+        const { manual_post_at: _drop, ...rest } = (meta ?? {}) as Record<string, unknown>;
+        void _drop;
+        return rest; // a posting time set for the old day no longer applies
+      };
       setMoving(true);
       let moved = 0;
-      for (const { item, shift } of moves.values()) {
-        const { manual_post_at: _drop, ...restMeta } = (item.style_meta ?? {}) as Record<string, unknown>;
-        void _drop;
-        const { error } = await supabase
-          .from("content_items")
-          .update({
-            scheduled_date: format(addDays(parseISO(item.scheduled_date), shift), "yyyy-MM-dd"),
-            style_meta: restMeta, // a posting time set for the old day no longer applies
-          } as never)
-          .eq("id", item.id);
-        if (error) toast.error(`“${item.title}”: ${error.message}`);
-        else moved += 1;
+      let copied = 0;
+      // 1) The cards themselves go to the earliest week.
+      for (const g of groups) {
+        const shift = shiftFor(g.root, weeks[0]!);
+        for (const m of g.members) {
+          const { error } = await supabase
+            .from("content_items")
+            .update({
+              scheduled_date: format(addDays(parseISO(m.scheduled_date), shift), "yyyy-MM-dd"),
+              style_meta: withoutPostTime(m.style_meta),
+            } as never)
+            .eq("id", m.id);
+          if (error) toast.error(`“${m.title}”: ${error.message}`);
+          else moved += 1;
+        }
+      }
+      // 2) A copy for each further week.
+      const NOT_COPIED = ["id", "created_at", "updated_at", "posted_at", "impressions", "clicks", "engagements", "metrics_updated_at", "published_channels", "publish_attempts", "video_job_id"];
+      for (const week of weeks.slice(1)) {
+        const rows: Array<Record<string, unknown>> = [];
+        for (const g of groups) {
+          const shift = shiftFor(g.root, week);
+          const newId = new Map<string, string>(g.members.map((m) => [m.id, crypto.randomUUID()]));
+          for (const m of g.members) {
+            const row: Record<string, unknown> = { ...(m as unknown as Record<string, unknown>) };
+            for (const k of NOT_COPIED) delete row[k];
+            row["id"] = newId.get(m.id);
+            row["scheduled_date"] = format(addDays(parseISO(m.scheduled_date), shift), "yyyy-MM-dd");
+            row["style_meta"] = withoutPostTime(m.style_meta);
+            row["status"] = "scheduled";
+            row["repeat_of"] = m.repeat_of ? (newId.get(m.repeat_of) ?? null) : null;
+            rows.push(row);
+          }
+        }
+        if (rows.length === 0) continue;
+        const { error } = await supabase.from("content_items").insert(rows as never);
+        if (error) toast.error(`Copy to week of ${format(parseISO(week), "d MMM")}: ${error.message}`);
+        else copied += rows.length;
       }
       setMoving(false);
       setMoveOpen(false);
       setSelectedIds(new Set());
       if (moved) {
-        toast.success(`Moved ${moved} card${moved === 1 ? "" : "s"} to the week of ${format(parseISO(targetWeekStart), "d MMM yyyy")}.`);
+        toast.success(
+          `Moved ${moved} card${moved === 1 ? "" : "s"} to the week of ${format(parseISO(weeks[0]!), "d MMM yyyy")}` +
+            (copied ? ` and placed ${copied} cop${copied === 1 ? "y" : "ies"} in ${weeks.length - 1} more week${weeks.length === 2 ? "" : "s"}.` : "."),
+        );
       }
       if (skippedPosted) toast.info(`${skippedPosted} posted card${skippedPosted === 1 ? " was" : "s were"} not moved.`);
       await queryClient.invalidateQueries({ queryKey: ["content"] });

@@ -80,6 +80,8 @@ function AuthPage() {
   }, [navigate, next]);
 
   async function handleSocialSignIn(provider: "google" | "apple") {
+    // Apple sign-in is switched off for now.
+    if (provider === "apple") return;
     if (!agreed) {
       toast.error("Please agree to the Terms of Service and Privacy Policy first.");
       return;
@@ -196,7 +198,7 @@ function AuthPage() {
           <p className="mt-2 text-sm text-muted-foreground">
             {mode === "forgot"
               ? "We'll email you a secure link to set a new password."
-              : "Continue with Google, Apple, or your email."}
+              : "Continue with Google or your email."}
           </p>
 
           {mode !== "forgot" && (
@@ -232,7 +234,7 @@ function AuthPage() {
                 </label>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-3">
                 <Button
                   type="button"
                   variant="outline"
@@ -251,22 +253,6 @@ function AuthPage() {
                     </svg>
                   )}
                   Google
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 w-full"
-                  disabled={busy || socialBusy !== null || !agreed}
-                  onClick={() => void handleSocialSignIn("apple")}
-                >
-                  {socialBusy === "apple" ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="currentColor" d="M17.05 12.54c-.03-2.37 1.94-3.52 2.03-3.58a4.35 4.35 0 0 0-3.42-1.85c-1.44-.15-2.84.86-3.57.86-.74 0-1.87-.84-3.08-.81a4.54 4.54 0 0 0-3.82 2.33c-1.66 2.87-.42 7.08 1.17 9.4.8 1.13 1.72 2.4 2.93 2.35 1.18-.05 1.63-.75 3.06-.75 1.42 0 1.85.75 3.08.72 1.27-.02 2.07-1.14 2.83-2.28a9.4 9.4 0 0 0 1.3-2.65 4.1 4.1 0 0 1-2.51-3.74ZM14.72 5.58A4.16 4.16 0 0 0 15.67 2a4.25 4.25 0 0 0-2.75 1.7 3.96 3.96 0 0 0-.98 3.46 3.5 3.5 0 0 0 2.78-1.58Z" />
-                    </svg>
-                  )}
-                  Apple
                 </Button>
               </div>
               <div className="my-6 flex items-center gap-3" aria-hidden="true">

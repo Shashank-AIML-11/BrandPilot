@@ -70,6 +70,7 @@ export interface ContentItem {
   enabled: boolean;
   reviewed_at?: string | null;
   posted_at?: string | null;
+  style_meta?: { claims_left?: string | null } | null;
 }
 
 /** Title the queue writes on a slot the AI failed to fill. Such a card has nothing to post. */
@@ -268,6 +269,7 @@ export function ContentDetailDialog({
   if (!item) return null;
 
   const hasMedia = VIDEO_TYPES.includes(item.type) || IMAGE_TYPES.includes(item.type) || item.type === "carousel";
+  const heldBack = Boolean(item.style_meta?.claims_left);
   const canPost = !isFailedItem(item) && (item.status === "posted" || Boolean(item.reviewed_at));
 
   return (
@@ -293,7 +295,7 @@ export function ContentDetailDialog({
             </span>
           </div>
           <div className="mt-3 flex flex-nowrap items-center gap-1.5 sm:gap-2">
-            {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && item.status !== "draft" && (
+            {(onFinishReview || heldBack) && item.status !== "posted" && (!item.reviewed_at || heldBack) && !isFailedItem(item) && item.status !== "draft" && (
               <>
                 <Button
                   size="sm"
@@ -341,6 +343,17 @@ export function ContentDetailDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        {heldBack && item.status !== "posted" && (
+          <div className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+            <div className="flex-1">
+              <p className="font-medium text-destructive">Held back from posting</p>
+              <p className="text-muted-foreground">
+                {String(item.style_meta?.claims_left)}. Press Regenerate to fix the text.
+              </p>
+            </div>
+          </div>
+        )}
         {isFailedItem(item) && (
           <div className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />

@@ -787,6 +787,16 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
     async function postSelected() {
       const queue = selectedItems;
       if (queue.length === 0) return;
+      // Not reviewed yet (only the owner account can select such cards): ask before anything else.
+      const unreviewed = queue.filter((q) => q.status !== "posted" && !q.reviewed_at).length;
+      if (unreviewed > 0) {
+        const go = await askPost(
+          "Content is not reviewed",
+          `${unreviewed === queue.length ? "The selected content is" : `${unreviewed} of the ${queue.length} selected cards are`} not reviewed. Do you want to post without review?`,
+          { cancel: "Cancel", confirm: "Continue" },
+        );
+        if (!go) return;
+      }
       const reposts = queue.filter((q) => q.status === "posted").length;
       const what = reposts === queue.length ? "again" : "now";
       const yes = await askPost(

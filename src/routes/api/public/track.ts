@@ -27,6 +27,8 @@ const cut = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : 
 
 async function handle(request: Request) {
   const headers = cors(request);
+  const { rateLimited } = await import("@/lib/rate-limit.server");
+  if (rateLimited(request, "track", 240)) return new Response(null, { status: 429, headers });
   try {
     const { isBotAgent } = await import("@/lib/tracked-links");
     if (isBotAgent(request.headers.get("user-agent"))) return new Response(null, { status: 204, headers });

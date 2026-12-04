@@ -60,9 +60,16 @@ async function run(request: Request) {
     } catch (e) {
       console.error("[footage-catchup]", e);
     }
+    let spend: { checked: boolean; totalUsd: number; alerted: boolean } | null = null;
+    try {
+      const { checkSpendAlert } = await import("@/lib/spend-alert.server");
+      spend = await checkSpendAlert(admin);
+    } catch (e) {
+      console.error("[spend-alert]", e);
+    }
     const { refreshIndustryPatterns } = await import("@/lib/industry-learning.server");
     const patterns = await refreshIndustryPatterns(admin);
-    return Response.json({ success: true, snapshots, failed, grown, stocked, ...patterns });
+    return Response.json({ success: true, snapshots, failed, grown, stocked, spend, ...patterns });
   } catch (error) {
     console.error("[brand-strength]", error);
     return Response.json({ success: false, error: error instanceof Error ? error.message : "failed" }, { status: 500 });

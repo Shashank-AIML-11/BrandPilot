@@ -269,7 +269,8 @@ export function ContentDetailDialog({
   if (!item) return null;
 
   const hasMedia = VIDEO_TYPES.includes(item.type) || IMAGE_TYPES.includes(item.type) || item.type === "carousel";
-  const heldBack = Boolean(item.style_meta?.claims_left);
+  // Once a person has reviewed the card, the editor's hold is lifted: no warning, and it can be posted.
+  const heldBack = Boolean(item.style_meta?.claims_left) && !item.reviewed_at;
   const canPost = !isFailedItem(item) && (item.status === "posted" || Boolean(item.reviewed_at));
 
   return (

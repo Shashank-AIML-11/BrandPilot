@@ -19,14 +19,14 @@ export async function publishItemToChannels(
   const { data } = await supabaseAdmin
     .from("content_items")
     .select(
-      "id, brand_id, status, type, title, summary, body, caption, hashtags, image_url, video_url, carousel_slides, carousel_image_urls, published_channels, style_meta",
+      "id, brand_id, status, type, title, summary, body, caption, hashtags, image_url, video_url, carousel_slides, carousel_image_urls, published_channels, style_meta, reviewed_at",
     )
     .eq("id", itemId)
     .eq("user_id", userId)
     .maybeSingle();
 
   const item = data as unknown as
-    (PublishItem & { published_channels: string[] | null; brand_id: string | null; status: string; style_meta?: { claims_left?: string | null } | null }) | null;
+    (PublishItem & { published_channels: string[] | null; brand_id: string | null; status: string; style_meta?: { claims_left?: string | null } | null; reviewed_at?: string | null }) | null;
   if (!item) throw new Error("Content not found");
 
   // A slot the AI never filled is a placeholder, not a post. Never publish it.
@@ -34,8 +34,9 @@ export async function publishItemToChannels(
     throw new Error("This card failed to generate, so there is nothing to post. Delete it and generate again.");
   }
 
-  // A piece the editor could not make faithful to the Brand Profile is never posted until it is edited or regenerated.
-  if (item.style_meta?.claims_left) {
+  // A piece the editor could not make faithful to the Brand Profile is not posted until it is edited, regenerated
+  // or reviewed by a person (a reviewed card has been accepted as it is).
+  if (item.style_meta?.claims_left && !item.reviewed_at) {
     throw new Error(`Held back: this post says something the Brand Profile does not support (${String(item.style_meta.claims_left).slice(0, 160)}). Edit the text or regenerate it.`);
   }
 

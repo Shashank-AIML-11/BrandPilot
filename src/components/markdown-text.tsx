@@ -67,3 +67,16 @@ export function MarkdownText({ text }: { text: string }) {
   flushPara(); flushList();
   return <div className="space-y-3">{blocks}</div>;
 }
+
+/** Plain text version of markdown (no #, ** or list marks) for downloads and copying. */
+export function markdownToPlain(md: string): string {
+  return md
+    .replace(/\r/g, "")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(?<![*\w])\*(?!\s)([^*\n]+?)\*(?![*\w])/g, "$1")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1 ($2)")
+    .replace(/^\s*[-*•]\s+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

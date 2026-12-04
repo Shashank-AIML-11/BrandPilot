@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { publishContentItem } from "@/lib/channels.functions";
 import { rejectContentItem, rewriteContentItemText, REWRITES_PER_CARD } from "@/lib/content-review.functions";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, RefreshCw, Send, Trash2, TriangleAlert, XCircle } from "lucide-react";
+import { Loader2, Trash2, TriangleAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cachedMediaUrl, signedMediaUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
@@ -292,52 +292,48 @@ export function ContentDetailDialog({
               ))}
             </span>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-nowrap items-center gap-1.5 sm:gap-2">
             {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && item.status !== "draft" && (
               <>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="shrink-0"
+                  className="h-8 shrink-0 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
                   title={`Regenerate only the text, keeping the picture/video (${REWRITES_PER_CARD} per card per week)`}
                   onClick={() => rewrite.mutate()}
                   disabled={rewrite.isPending || reject.isPending}
                 >
-                  {rewrite.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                  Regenerate text
+                  {rewrite.isPending ? "Regenerating…" : "Regenerate"}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="shrink-0"
+                  className="h-8 shrink-0 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
                   title="Remove this card and its weekly repeats"
                   onClick={() => {
                     if (window.confirm("Reject this card? It and its repeats this week will be removed.")) reject.mutate();
                   }}
                   disabled={reject.isPending || rewrite.isPending}
                 >
-                  {reject.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
-                  Reject
+                  {reject.isPending ? "Rejecting…" : "Reject"}
                 </Button>
               </>
             )}
             {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && (
-              <Button size="sm" className="shrink-0" onClick={() => onFinishReview(item)} disabled={finishing}>
-                {finishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                Finish Review
+              <Button size="sm" className="h-8 shrink-0 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm" onClick={() => onFinishReview(item)} disabled={finishing}>
+                {finishing ? "Finishing…" : "Finish Review"}
               </Button>
             )}
             {/* Posting starts after review: only reviewed or already-posted cards get Post Now. */}
             {canPost && (
               <Button
                 size="sm"
-                className="shrink-0"
+                className="h-8 shrink-0 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
                 onClick={() => void postNow()}
                 disabled={post.isPending || isFailedItem(item)}
                 title={isFailedItem(item) ? "This card failed to generate" : item.status === "posted" ? "Post this card again" : "Post this card now"}
               >
-                {post.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                Post Now
+                {post.isPending ? "Posting…" : "Post Now"}
               </Button>
             )}
           </div>

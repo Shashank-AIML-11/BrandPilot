@@ -32,3 +32,18 @@ export function PlatformIcon({ type, time, size = 20 }: { type: string; time?: s
     </span>
   );
 }
+
+/** Logo from a platform name as stored on a card (e.g. "LinkedIn", "x", "instagram_reel"). */
+export function PlatformLogo({ name, size = 20 }: { name: string; size?: number }) {
+  const n = name.toLowerCase();
+  if (BY_TYPE[n]) return <PlatformIcon type={n} size={size} />;
+  const key = n.includes("linkedin") ? "linkedin_post"
+    : n.includes("instagram") ? "instagram_post"
+    : n.includes("facebook") ? "facebook_post"
+    : n.includes("twitter") || n === "x" ? "twitter_post"
+    : n.includes("youtube") ? "youtube_short"
+    : n.includes("tiktok") ? "tiktok_video"
+    : n.includes("pinterest") ? "pinterest"
+    : "blog";
+  return <PlatformIcon type={key} size={size} />;
+}

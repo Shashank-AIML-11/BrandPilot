@@ -9,6 +9,7 @@ import { CheckCircle2, Loader2, RefreshCw, Send, Trash2, TriangleAlert, XCircle 
 import { supabase } from "@/integrations/supabase/client";
 import { cachedMediaUrl, signedMediaUrl } from "@/lib/media";
 import { Button } from "@/components/ui/button";
+import { PlatformLogo } from "@/components/platform-icon";
 import { usePostConfirm } from "@/components/post-confirm";
 import { withContact } from "@/lib/caption-url";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +91,26 @@ export const typeStyles: Record<string, string> = {
     "bg-product_service_video/15 text-product_service_video border-product_service_video/30",
   carousel: "bg-carousel/15 text-carousel border-carousel/30",
 };
+
+/** Hashtags are stored as plain words; show them as #tags. */
+function hashtagText(raw: string): string {
+  return raw
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((t) => (t.startsWith("#") ? t : `#${t.replace(/^#+/, "")}`))
+    .join(" ");
+}
+
+function prettyDate(d: string): string {
+  const dt = new Date(`${d}T00:00:00`);
+  return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Networks this card goes to (falls back to the one its format belongs to). */
+function platformNames(item: { type: string; platforms?: string[] | null }): string[] {
+  const list = (item.platforms ?? []).filter(Boolean);
+  return list.length ? list : [item.type];
+}
 
 export function ContentDetailDialog({
   item,
@@ -253,40 +274,37 @@ export function ContentDetailDialog({
     <Dialog open={Boolean(item)} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[94vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         {/* Frozen header: stays in place while the content below scrolls. */}
-        <DialogHeader className="shrink-0 space-y-0 border-b border-border bg-background p-6 pr-12">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className={typeStyles[item.type]}>
-                {item.type}
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border bg-background p-4 pr-12 sm:p-6 sm:pr-12">
+          <div className="flex flex-wrap items-center gap-2">
+            {item.status !== "posted" && item.reviewed_at && <Badge variant="secondary">Reviewed</Badge>}
+            {item.status === "posted" ? (
+              <Badge variant="secondary">
+                Posted{item.posted_at ? ` ${formatIstDateTime(item.posted_at)}` : ""}
               </Badge>
-              <span className="text-xs text-muted-foreground">
-                {item.scheduled_date}
-              </span>
-              {item.status === "posted" ? (
-                <Badge variant="secondary">
-                  Posted{item.posted_at ? ` ${formatIstDateTime(item.posted_at)}` : ""}
-                </Badge>
-              ) : (
-                <>
-                  {item.reviewed_at && <Badge variant="secondary">Reviewed</Badge>}
-                  <Badge variant="secondary" className="capitalize">
-                    {item.status}
-                  </Badge>
-                </>
-              )}
-            </div>
+            ) : (
+              <Badge variant="secondary">
+                {item.status === "scheduled" ? "Scheduled on" : <span className="capitalize">{item.status}</span>} {prettyDate(item.scheduled_date)}
+              </Badge>
+            )}
+            <span className="flex items-center gap-1.5" title={item.type}>
+              {platformNames(item).map((n) => (
+                <PlatformLogo key={n} name={n} size={22} />
+              ))}
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {onFinishReview && item.status !== "posted" && !item.reviewed_at && !isFailedItem(item) && item.status !== "draft" && (
               <>
                 <Button
                   size="sm"
                   variant="outline"
                   className="shrink-0"
-                  title={`Rewrite only the text, keeping the picture/video (${REWRITES_PER_CARD} per card per week)`}
+                  title={`Regenerate only the text, keeping the picture/video (${REWRITES_PER_CARD} per card per week)`}
                   onClick={() => rewrite.mutate()}
                   disabled={rewrite.isPending || reject.isPending}
                 >
                   {rewrite.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                  Rewrite text
+                  Regenerate text
                 </Button>
                 <Button
                   size="sm"
@@ -323,7 +341,7 @@ export function ContentDetailDialog({
               </Button>
             )}
           </div>
-          <DialogTitle className="pt-2 text-xl">{item.title}</DialogTitle>
+          <DialogTitle className="pt-3 text-lg sm:text-xl">{item.title}</DialogTitle>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
@@ -420,7 +438,7 @@ export function ContentDetailDialog({
           <div className="rounded-xl border border-border p-4">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Caption</p>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm">{linkify(withContact(item.caption, { website: brandContact.data?.website, whatsapp: brandContact.data?.whatsapp, ...(typeof window !== "undefined" && item.id ? { track: { base: (import.meta.env["VITE_TRACK_LINK_BASE"] as string | undefined) || window.location.origin, itemId: String(item.id) } } : {}) }, item.type))}</p>
-            {item.hashtags && <p className="mt-2 text-sm text-primary">{item.hashtags}</p>}
+            {item.hashtags && <p className="mt-2 break-words text-sm text-primary">{hashtagText(item.hashtags)}</p>}
           </div>
         )}
 

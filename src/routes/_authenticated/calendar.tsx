@@ -36,7 +36,7 @@ import { getPlanStatus } from "@/lib/payments.functions";
 import { publishAllContent, publishContentItem } from "@/lib/channels.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PlatformIcon } from "@/components/platform-icon";
+import { PlatformIcon, PlatformLogo } from "@/components/platform-icon";
 import { usePostConfirm } from "@/components/post-confirm";
 import { CampaignDialog } from "@/components/campaign-dialog";
 import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
@@ -1393,29 +1393,6 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
           ) : (
             <div className="space-y-3 px-4 pb-8">
 
-              <div className="flex items-center justify-between rounded-lg border border-border p-3">
-
-                <span className="text-sm">
-                  Enable all content
-                  for this day
-                </span>
-
-                <Switch
-                  checked={dayItems.some(
-                    (item) =>
-                      item.enabled,
-                  )}
-                  onCheckedChange={(value) =>
-                    openDay &&
-                    toggleDay(
-                      openDay,
-                      value,
-                    )
-                  }
-                />
-
-              </div>
-
               {dayItems.map(
                 (item) => (
                   <button
@@ -1466,17 +1443,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
                         item.caption}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap gap-1">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
 
-                      {(item.platforms ??
-                        []
-                      ).map((platform) => (
-                        <span
-                          key={platform}
-                          className="text-[11px] text-muted-foreground"
-                        >
-                          {platform}
-                        </span>
+                      {(item.platforms?.length ? item.platforms : [item.type]).map((platform) => (
+                        <PlatformLogo key={platform} name={platform} size={18} />
                       ))}
 
                     </div>

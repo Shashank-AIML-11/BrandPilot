@@ -296,8 +296,7 @@ export function ContentDetailDialog({
                 <PlatformLogo key={n} name={n} size={22} />
               ))}
             </span>
-          </div>
-          <div className="mt-3 flex flex-nowrap items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex flex-nowrap items-center gap-1.5 sm:gap-2">
             {(onFinishReview || heldBack) && item.status !== "posted" && (!item.reviewed_at || heldBack) && !isFailedItem(item) && item.status !== "draft" && (
               <>
                 <Button
@@ -341,6 +340,7 @@ export function ContentDetailDialog({
                 {post.isPending ? "Posting…" : "Post Now"}
               </Button>
             )}
+          </div>
           </div>
           <DialogTitle className="pt-3 text-lg sm:text-xl">{item.title}</DialogTitle>
         </DialogHeader>

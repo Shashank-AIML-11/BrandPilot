@@ -364,3 +364,12 @@ describe("quality summary for the Admin view", () => {
     expect(s.total.scored).toBe(4);
   });
 });
+
+describe("stripCaptionLabels", () => {
+  it("removes CTA/Hook labels but keeps the sentence", async () => {
+    const { stripCaptionLabels } = await import("@/lib/content.server");
+    expect(stripCaptionLabels("Great post.\n\n**CTA**: Check out LOVIZA today!")).toBe("Great post.\n\nCheck out LOVIZA today!");
+    expect(stripCaptionLabels("CTA: Book now")).toBe("Book now");
+    expect(stripCaptionLabels("We love CTA buttons in design.")).toBe("We love CTA buttons in design.");
+  });
+});

@@ -21,7 +21,7 @@ export interface PostConfirmLabels {
 }
 
 export function usePostConfirm(): { ask: (title: string, text: string, labels?: PostConfirmLabels) => Promise<boolean>; dialog: ReactNode } {
-  const [state, setState] = useState<{ title: string; text: string; labels?: PostConfirmLabels } | null>(null);
+  const [state, setState] = useState<{ title: string; text: string; labels?: PostConfirmLabels | undefined } | null>(null);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   const ask = useCallback((title: string, text: string, labels?: PostConfirmLabels) => {

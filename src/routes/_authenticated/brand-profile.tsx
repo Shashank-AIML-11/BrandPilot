@@ -86,6 +86,16 @@ interface FormState {
   languages: string;
   voice_dos_donts: string;
   compliance_notes: string;
+  /** Local reach: where the business is, so content reaches nearby people first. */
+  business_type: string;
+  address: string;
+  locality: string;
+  city: string;
+  pincode: string;
+  service_radius_km: string;
+  service_localities: string;
+  landmarks: string;
+  local_hashtags: string;
   social_handles: Record<string, string>;
   logo_url: string;
   brand_colors: { primary: string; secondary: string; accent: string };
@@ -111,10 +121,33 @@ const EMPTY: FormState = {
   languages: "",
   voice_dos_donts: "",
   compliance_notes: "",
+  business_type: "",
+  address: "",
+  locality: "",
+  city: "",
+  pincode: "",
+  service_radius_km: "",
+  service_localities: "",
+  landmarks: "",
+  local_hashtags: "",
   social_handles: {},
   logo_url: "",
   brand_colors: { primary: "#4f46e5", secondary: "#0f172a", accent: "#f59e0b" },
 };
+
+const BUSINESS_TYPES: Array<{ value: string; label: string }> = [
+  { value: "", label: "Choose one" },
+  { value: "walk_in", label: "Customers visit us (shop, cafe, clinic, salon, office)" },
+  { value: "service_area", label: "We go to customers in a local area (home services, delivery)" },
+  { value: "online", label: "Online only / anywhere in India" },
+];
+
+/** "a, b , ,c" -> ["a","b","c"]; empty -> null. */
+const toList = (v: string): string[] | null => {
+  const items = v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+  return items.length ? items : null;
+};
+const fromList = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : "");
 
 const COLOR_FIELDS: Array<{ key: "primary" | "secondary" | "accent"; label: string }> = [
   { key: "primary", label: "Primary colour" },
@@ -404,12 +437,16 @@ const COMPLETION_FIELDS: Array<{ key: keyof FormState; label: string }> = [
   { key: "languages", label: "Languages" },
   { key: "voice_dos_donts", label: "Voice do's and don'ts" },
   { key: "compliance_notes", label: "Compliance notes" },
+  { key: "business_type", label: "How customers reach you" },
+  { key: "city", label: "City" },
 ];
 
 /** Live "% complete" next to the heading: counts what is typed in the form (saved or not). Hover lists what is empty. */
 function ProfileCompletion({ form }: { form: FormState }) {
-  const missing = COMPLETION_FIELDS.filter((f) => !String(form[f.key] ?? "").trim());
-  const pct = Math.round(((COMPLETION_FIELDS.length - missing.length) / COMPLETION_FIELDS.length) * 100);
+  // An online-only business has no city to fill in.
+  const fields = COMPLETION_FIELDS.filter((f) => !(f.key === "city" && form.business_type === "online"));
+  const missing = fields.filter((f) => !String(form[f.key] ?? "").trim());
+  const pct = Math.round(((fields.length - missing.length) / fields.length) * 100);
   const color = pct >= 100 ? "text-emerald-500" : pct >= 70 ? "text-amber-500" : "text-rose-500";
   return (
     <span
@@ -492,6 +529,15 @@ function BrandProfilePage() {
       languages: (data as { languages?: string }).languages ?? "",
       voice_dos_donts: (data as { voice_dos_donts?: string }).voice_dos_donts ?? "",
       compliance_notes: (data as { compliance_notes?: string }).compliance_notes ?? "",
+      business_type: data.business_type ?? "",
+      address: data.address ?? "",
+      locality: data.locality ?? "",
+      city: data.city ?? "",
+      pincode: data.pincode ?? "",
+      service_radius_km: data.service_radius_km != null ? String(data.service_radius_km) : "",
+      service_localities: fromList(data.service_localities),
+      landmarks: fromList(data.landmarks),
+      local_hashtags: fromList(data.local_hashtags),
       social_handles: (data.social_handles as Record<string, string>) ?? {},
       logo_url: (data as { logo_url?: string }).logo_url ?? "",
       brand_colors: {
@@ -536,6 +582,18 @@ function BrandProfilePage() {
         languages: form.languages.trim(),
         voice_dos_donts: form.voice_dos_donts.trim(),
         compliance_notes: form.compliance_notes.trim(),
+        business_type: form.business_type || null,
+        address: form.address.trim() || null,
+        locality: form.locality.trim() || null,
+        city: form.city.trim() || null,
+        pincode: form.pincode.trim() || null,
+        service_radius_km: (() => {
+          const n = Number(form.service_radius_km);
+          return form.service_radius_km.trim() && Number.isFinite(n) && n > 0 ? n : null;
+        })(),
+        service_localities: toList(form.service_localities),
+        landmarks: toList(form.landmarks),
+        local_hashtags: toList(form.local_hashtags)?.map((h) => (h.startsWith("#") ? h : `#${h}`)) ?? null,
         social_handles: handles,
         brand_colors: form.brand_colors,
         updated_at: new Date().toISOString(),
@@ -833,6 +891,108 @@ function BrandProfilePage() {
               onChange={(e) => set("locations", e.target.value)}
             />
           </Field>
+        </ProfileSection>
+
+        <ProfileSection
+          title="Local reach"
+          hint="Where your business is. LOVIZA uses it so your posts reach people near you first."
+        >
+          <Field id="business_type" label="How do customers reach you?">
+            <select
+              id="business_type"
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={form.business_type}
+              onChange={(e) => set("business_type", e.target.value)}
+            >
+              {BUSINESS_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {form.business_type !== "online" && (
+            <>
+              <Field id="address" label="Business address">
+                <Input
+                  id="address"
+                  maxLength={300}
+                  placeholder="Shop 4, Lane 7, North Main Road"
+                  value={form.address}
+                  onChange={(e) => set("address", e.target.value)}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field id="locality" label="Area / locality">
+                  <Input
+                    id="locality"
+                    maxLength={120}
+                    placeholder="Koregaon Park"
+                    value={form.locality}
+                    onChange={(e) => set("locality", e.target.value)}
+                  />
+                </Field>
+                <Field id="city" label="City">
+                  <Input
+                    id="city"
+                    maxLength={80}
+                    placeholder="Pune"
+                    value={form.city}
+                    onChange={(e) => set("city", e.target.value)}
+                  />
+                </Field>
+                <Field id="pincode" label="PIN code">
+                  <Input
+                    id="pincode"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="411001"
+                    value={form.pincode}
+                    onChange={(e) => set("pincode", e.target.value.replace(/\D/g, ""))}
+                  />
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field id="service_radius_km" label="Customers come from within (km)">
+                  <Input
+                    id="service_radius_km"
+                    inputMode="decimal"
+                    maxLength={5}
+                    placeholder="5"
+                    value={form.service_radius_km}
+                    onChange={(e) => set("service_radius_km", e.target.value.replace(/[^\d.]/g, ""))}
+                  />
+                </Field>
+                <Field id="local_hashtags" label="Local hashtags">
+                  <Input
+                    id="local_hashtags"
+                    maxLength={300}
+                    placeholder="#PuneFoodies, #KoregaonPark"
+                    value={form.local_hashtags}
+                    onChange={(e) => set("local_hashtags", e.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field id="service_localities" label="Nearby areas you serve (comma separated)">
+                <Input
+                  id="service_localities"
+                  maxLength={400}
+                  placeholder="Kalyani Nagar, Viman Nagar, Camp"
+                  value={form.service_localities}
+                  onChange={(e) => set("service_localities", e.target.value)}
+                />
+              </Field>
+              <Field id="landmarks" label="Landmarks near you (comma separated)">
+                <Input
+                  id="landmarks"
+                  maxLength={300}
+                  placeholder="Near Osho Garden, opposite ABC Mall"
+                  value={form.landmarks}
+                  onChange={(e) => set("landmarks", e.target.value)}
+                />
+              </Field>
+            </>
+          )}
         </ProfileSection>
 
         <ProfileSection title="Who you speak to" hint="Your audience and how you sound.">

@@ -67,6 +67,18 @@ export type Database = {
           website: string
           whatsapp_number: string
           voice_style: string
+          business_type: string | null
+          address: string | null
+          locality: string | null
+          city: string | null
+          pincode: string | null
+          lat: number | null
+          lng: number | null
+          service_radius_km: number | null
+          service_localities: string[] | null
+          landmarks: string[] | null
+          local_hashtags: string[] | null
+          gbp_location_id: string | null
         }
         Insert: {
           industry?: string
@@ -95,6 +107,18 @@ export type Database = {
           website?: string
           whatsapp_number?: string
           voice_style?: string
+          business_type?: string | null
+          address?: string | null
+          locality?: string | null
+          city?: string | null
+          pincode?: string | null
+          lat?: number | null
+          lng?: number | null
+          service_radius_km?: number | null
+          service_localities?: string[] | null
+          landmarks?: string[] | null
+          local_hashtags?: string[] | null
+          gbp_location_id?: string | null
         }
         Update: {
           industry?: string
@@ -123,6 +147,18 @@ export type Database = {
           website?: string
           whatsapp_number?: string
           voice_style?: string
+          business_type?: string | null
+          address?: string | null
+          locality?: string | null
+          city?: string | null
+          pincode?: string | null
+          lat?: number | null
+          lng?: number | null
+          service_radius_km?: number | null
+          service_localities?: string[] | null
+          landmarks?: string[] | null
+          local_hashtags?: string[] | null
+          gbp_location_id?: string | null
         }
         Relationships: []
       }

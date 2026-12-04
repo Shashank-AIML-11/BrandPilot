@@ -893,108 +893,6 @@ function BrandProfilePage() {
           </Field>
         </ProfileSection>
 
-        <ProfileSection
-          title="Local reach"
-          hint="Where your business is. LOVIZA uses it so your posts reach people near you first."
-        >
-          <Field id="business_type" label="How do customers reach you?">
-            <select
-              id="business_type"
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              value={form.business_type}
-              onChange={(e) => set("business_type", e.target.value)}
-            >
-              {BUSINESS_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {form.business_type !== "online" && (
-            <>
-              <Field id="address" label="Business address">
-                <Input
-                  id="address"
-                  maxLength={300}
-                  placeholder="Shop 4, Lane 7, North Main Road"
-                  value={form.address}
-                  onChange={(e) => set("address", e.target.value)}
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Field id="locality" label="Area / locality">
-                  <Input
-                    id="locality"
-                    maxLength={120}
-                    placeholder="Koregaon Park"
-                    value={form.locality}
-                    onChange={(e) => set("locality", e.target.value)}
-                  />
-                </Field>
-                <Field id="city" label="City">
-                  <Input
-                    id="city"
-                    maxLength={80}
-                    placeholder="Pune"
-                    value={form.city}
-                    onChange={(e) => set("city", e.target.value)}
-                  />
-                </Field>
-                <Field id="pincode" label="PIN code">
-                  <Input
-                    id="pincode"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="411001"
-                    value={form.pincode}
-                    onChange={(e) => set("pincode", e.target.value.replace(/\D/g, ""))}
-                  />
-                </Field>
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field id="service_radius_km" label="Customers come from within (km)">
-                  <Input
-                    id="service_radius_km"
-                    inputMode="decimal"
-                    maxLength={5}
-                    placeholder="5"
-                    value={form.service_radius_km}
-                    onChange={(e) => set("service_radius_km", e.target.value.replace(/[^\d.]/g, ""))}
-                  />
-                </Field>
-                <Field id="local_hashtags" label="Local hashtags">
-                  <Input
-                    id="local_hashtags"
-                    maxLength={300}
-                    placeholder="#PuneFoodies, #KoregaonPark"
-                    value={form.local_hashtags}
-                    onChange={(e) => set("local_hashtags", e.target.value)}
-                  />
-                </Field>
-              </div>
-              <Field id="service_localities" label="Nearby areas you serve (comma separated)">
-                <Input
-                  id="service_localities"
-                  maxLength={400}
-                  placeholder="Kalyani Nagar, Viman Nagar, Camp"
-                  value={form.service_localities}
-                  onChange={(e) => set("service_localities", e.target.value)}
-                />
-              </Field>
-              <Field id="landmarks" label="Landmarks near you (comma separated)">
-                <Input
-                  id="landmarks"
-                  maxLength={300}
-                  placeholder="Near Osho Garden, opposite ABC Mall"
-                  value={form.landmarks}
-                  onChange={(e) => set("landmarks", e.target.value)}
-                />
-              </Field>
-            </>
-          )}
-        </ProfileSection>
-
         <ProfileSection title="Who you speak to" hint="Your audience and how you sound.">
           <Field id="icp" label="Ideal customer profile (ICP)">
             <Textarea
@@ -1046,6 +944,108 @@ function BrandProfilePage() {
           </Field>
         </ProfileSection>
       </div>
+
+      <ProfileSection
+        title="Local reach"
+        hint="Where your business is. LOVIZA uses it so your posts reach people near you first."
+      >
+        <Field id="business_type" label="How do customers reach you?">
+          <select
+            id="business_type"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={form.business_type}
+            onChange={(e) => set("business_type", e.target.value)}
+          >
+            {BUSINESS_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {form.business_type !== "online" && (
+          <>
+            <Field id="address" label="Business address">
+              <Input
+                id="address"
+                maxLength={300}
+                placeholder="Shop 4, Lane 7, North Main Road"
+                value={form.address}
+                onChange={(e) => set("address", e.target.value)}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field id="locality" label="Area / locality">
+                <Input
+                  id="locality"
+                  maxLength={120}
+                  placeholder="Koregaon Park"
+                  value={form.locality}
+                  onChange={(e) => set("locality", e.target.value)}
+                />
+              </Field>
+              <Field id="city" label="City">
+                <Input
+                  id="city"
+                  maxLength={80}
+                  placeholder="Pune"
+                  value={form.city}
+                  onChange={(e) => set("city", e.target.value)}
+                />
+              </Field>
+              <Field id="pincode" label="PIN code">
+                <Input
+                  id="pincode"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="411001"
+                  value={form.pincode}
+                  onChange={(e) => set("pincode", e.target.value.replace(/\D/g, ""))}
+                />
+              </Field>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field id="service_radius_km" label="Customers come from within (km)">
+                <Input
+                  id="service_radius_km"
+                  inputMode="decimal"
+                  maxLength={5}
+                  placeholder="5"
+                  value={form.service_radius_km}
+                  onChange={(e) => set("service_radius_km", e.target.value.replace(/[^\d.]/g, ""))}
+                />
+              </Field>
+              <Field id="local_hashtags" label="Local hashtags">
+                <Input
+                  id="local_hashtags"
+                  maxLength={300}
+                  placeholder="#PuneFoodies, #KoregaonPark"
+                  value={form.local_hashtags}
+                  onChange={(e) => set("local_hashtags", e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field id="service_localities" label="Nearby areas you serve (comma separated)">
+              <Input
+                id="service_localities"
+                maxLength={400}
+                placeholder="Kalyani Nagar, Viman Nagar, Camp"
+                value={form.service_localities}
+                onChange={(e) => set("service_localities", e.target.value)}
+              />
+            </Field>
+            <Field id="landmarks" label="Landmarks near you (comma separated)">
+              <Input
+                id="landmarks"
+                maxLength={300}
+                placeholder="Near Osho Garden, opposite ABC Mall"
+                value={form.landmarks}
+                onChange={(e) => set("landmarks", e.target.value)}
+              />
+            </Field>
+          </>
+        )}
+      </ProfileSection>
 
       <ProfileSection
         title="Offers, proof and rules"

@@ -463,6 +463,9 @@ function ContentLibraryPage() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-muted-foreground">
                             {format(new Date(item.scheduled_date), "d MMM yyyy")}
+                            {(item as { calendar_hidden?: boolean }).calendar_hidden && item.status !== "posted" && (
+                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px]">Not posted</span>
+                            )}
                           </span>
                           <PlatformIcon type={item.type} size={22} />
                         </div>

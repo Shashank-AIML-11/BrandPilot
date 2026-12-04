@@ -1345,25 +1345,22 @@ export const queueMonthGeneration = createServerFn({ method: "POST" })
 
     /*
      * ============================================================
-     * REMOVE PREVIOUS NON-POSTED CONTENT
+     * ARCHIVE PREVIOUS NON-POSTED CONTENT
      * ============================================================
-     * Refresh Calendar normally removes everything. This additional
-     * protection prevents duplicate calendar entries if Generate is
-     * triggered again after a failed job.
+     * Prevents duplicate calendar entries when Generate runs again on the
+     * same dates. The old cards are archived, not deleted: hidden from the
+     * calendar, never posted, and kept in the Content Library.
      */
-    const { error: deleteContentError } = await context.supabase
-      .from("content_items")
-      .delete()
-      .eq("user_id", context.userId)
-      .eq("brand_id", brand.id)
-      .in("scheduled_date", dates)
-      .eq("calendar_hidden", false)
-      .or(NOT_CAMPAIGN)
-      .neq("status", "posted");
-
-    if (deleteContentError) {
-      throw new Error(deleteContentError.message);
-    }
+    const { archiveContent } = await import("@/lib/archive-content.server");
+    await archiveContent(context.supabase, (q) =>
+      q
+        .eq("user_id", context.userId)
+        .eq("brand_id", brand.id)
+        .in("scheduled_date", dates)
+        .eq("calendar_hidden", false)
+        .or(NOT_CAMPAIGN)
+        .neq("status", "posted"),
+    );
 
     /*
      * ============================================================
@@ -1806,16 +1803,18 @@ export const queueCampaign = createServerFn({ method: "POST" })
     const quota = campaignQuota(checked.entries, CONTENT_TYPES);
     const contentPlan = { ...quota, [CAMPAIGN_KEY]: grouped, [`${CAMPAIGN_KEY}_autopost`]: data.autopost };
 
-    // Replace this brand's unposted CAMPAIGN cards on those dates. Routine calendar cards and posted cards are never touched.
-    const { error: deleteError } = await context.supabase
-      .from("content_items")
-      .delete()
-      .eq("user_id", context.userId)
-      .eq("brand_id", brand.id)
-      .in("scheduled_date", dates)
-      .eq("style_meta->>campaign", "true")
-      .neq("status", "posted");
-    if (deleteError) throw new Error(deleteError.message);
+    // Replace this brand's unposted CAMPAIGN cards on those dates (archived to the Content Library, not deleted).
+    // Routine calendar cards and posted cards are never touched.
+    const { archiveContent } = await import("@/lib/archive-content.server");
+    await archiveContent(context.supabase, (q) =>
+      q
+        .eq("user_id", context.userId)
+        .eq("brand_id", brand.id)
+        .in("scheduled_date", dates)
+        .eq("calendar_hidden", false)
+        .eq("style_meta->>campaign", "true")
+        .neq("status", "posted"),
+    );
 
     const { data: job, error: jobError } = await context.supabase
       .from("content_generation_jobs")

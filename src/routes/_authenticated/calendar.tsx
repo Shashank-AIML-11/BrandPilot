@@ -824,7 +824,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       // Hide (not delete) this week's content from the calendar. It stays in the database and the Library.
       const { error: hideError } = await supabase
         .from("content_items")
-        .update({ calendar_hidden: true } as never)
+        .update({ calendar_hidden: true, enabled: false, autopost: false } as never)
         .eq("user_id", userData.user.id)
         .match(brandFilter)
         .or(NOT_CAMPAIGN)

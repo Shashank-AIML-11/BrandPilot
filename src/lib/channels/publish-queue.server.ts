@@ -78,6 +78,7 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     .eq("status", "scheduled")
     .eq("enabled", true)
     .eq("autopost", true)
+    .eq("calendar_hidden", false) // cards cleared from the calendar (Refresh, regenerate, reject) never auto-post
     .lte("scheduled_date", today)
     .lt("publish_attempts", 3);
   // Whether a card is due depends on its owner's slot, which is checked below. A wider

@@ -128,6 +128,7 @@ export async function syncRepeats(admin: Admin, userId?: string): Promise<{ upda
     .select("*")
     .not("repeat_of", "is", null)
     .eq("status", "scheduled")
+    .eq("calendar_hidden", false) // archived repeats are left as they are
     .limit(300);
   if (userId) query = query.eq("user_id", userId);
   const { data } = await query;

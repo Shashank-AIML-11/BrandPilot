@@ -8,6 +8,7 @@ import { getAutomationStatus } from "@/lib/automation-status.functions";
 import {
   addDays,
   addMonths,
+  differenceInCalendarDays,
   eachDayOfInterval,
   endOfMonth,
   format,
@@ -27,6 +28,7 @@ import {
   Send,
   ImageOff,
   CheckCircle2,
+  CalendarDays,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +40,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PlatformIcon, PlatformLogo } from "@/components/platform-icon";
 import { usePostConfirm } from "@/components/post-confirm";
+import { usePostTiming } from "@/components/schedule-posts";
+import { MoveToWeekDialog } from "@/components/move-to-week";
 import { CampaignDialog } from "@/components/campaign-dialog";
 import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 
@@ -212,6 +216,9 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const [finishing, setFinishing] = useState(false);
   const [postProgress, setPostProgress] = useState<{ done: number; total: number } | null>(null);
   const { ask: askPost, dialog: postDialog } = usePostConfirm();
+  const { ask: askTiming, dialog: timingDialog } = usePostTiming();
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
   const publishItem = useServerFn(publishContentItem);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [detail, setDetail] = useState<ContentItem | null>(null);
@@ -663,6 +670,78 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ["content"] });
     }
 
+    /** Posting schedule: each card goes out on its day at the chosen time (India time); the publishing job posts it. */
+    async function scheduleSelected(queue: ContentItem[], slot: string) {
+      const failures: string[] = [];
+      for (const item of queue) {
+        const day = item.scheduled_date >= todayKey ? item.scheduled_date : todayKey;
+        const postAt = new Date(`${day}T${slot}:00+05:30`).toISOString();
+        const { error } = await supabase
+          .from("content_items")
+          .update({
+            style_meta: { ...(item.style_meta ?? {}), manual_post_at: postAt },
+            status: "scheduled",
+            enabled: true,
+            autopost: true,
+          } as never)
+          .eq("id", item.id);
+        if (error) failures.push(`“${item.title}”: ${error.message}`);
+      }
+      for (const f of failures) toast.error(f);
+      if (failures.length < queue.length) {
+        toast.success("Posting schedule is created. Scheduled content will be posted at the scheduled time.");
+      }
+      setSelectedIds(new Set());
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
+    /** Move the ticked cards (and their repeats) to the chosen week, keeping each card's weekday. */
+    async function moveSelected(targetWeekStart: string) {
+      const chosen = items.filter((i) => selectedIds.has(i.id) && !isFailedItem(i));
+      const moves = new Map<string, { item: ContentItem; shift: number }>();
+      let skippedPosted = 0;
+      for (const item of chosen) {
+        if (item.status === "posted") {
+          skippedPosted += 1;
+          continue;
+        }
+        const weekday = (parseISO(item.scheduled_date).getDay() + 6) % 7; // 0 = Monday
+        const shift = differenceInCalendarDays(addDays(parseISO(targetWeekStart), weekday), parseISO(item.scheduled_date));
+        if (!moves.has(item.id)) moves.set(item.id, { item, shift });
+        for (const rep of items.filter((r) => r.repeat_of === item.id && r.status !== "posted")) {
+          if (!moves.has(rep.id)) moves.set(rep.id, { item: rep, shift });
+        }
+      }
+      if (moves.size === 0) {
+        toast.info(skippedPosted ? "Posted cards cannot be moved." : "Nothing to move.");
+        setMoveOpen(false);
+        return;
+      }
+      setMoving(true);
+      let moved = 0;
+      for (const { item, shift } of moves.values()) {
+        const { manual_post_at: _drop, ...restMeta } = (item.style_meta ?? {}) as Record<string, unknown>;
+        void _drop;
+        const { error } = await supabase
+          .from("content_items")
+          .update({
+            scheduled_date: format(addDays(parseISO(item.scheduled_date), shift), "yyyy-MM-dd"),
+            style_meta: restMeta, // a posting time set for the old day no longer applies
+          } as never)
+          .eq("id", item.id);
+        if (error) toast.error(`“${item.title}”: ${error.message}`);
+        else moved += 1;
+      }
+      setMoving(false);
+      setMoveOpen(false);
+      setSelectedIds(new Set());
+      if (moved) {
+        toast.success(`Moved ${moved} card${moved === 1 ? "" : "s"} to the week of ${format(parseISO(targetWeekStart), "d MMM yyyy")}.`);
+      }
+      if (skippedPosted) toast.info(`${skippedPosted} posted card${skippedPosted === 1 ? " was" : "s were"} not moved.`);
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
     async function postSelected() {
       const queue = selectedItems;
       if (queue.length === 0) return;
@@ -673,6 +752,15 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
         `${queue.length} piece${queue.length === 1 ? "" : "s"} will be published ${what} to your connected handles${reposts ? ` (${reposts} already posted before, so it will be a repost)` : ""}.`,
       );
       if (!yes) return;
+      // Cards not yet posted: pick when they go out. Reposts ("Post again") still go out straight away.
+      if (queue.every((q) => q.status !== "posted")) {
+        const timing = await askTiming({ count: queue.length, dates: queue.map((q) => q.scheduled_date) });
+        if (timing === null) return;
+        if (timing !== "now") {
+          await scheduleSelected(queue, timing);
+          return;
+        }
+      }
       setPostProgress({ done: 0, total: queue.length });
       const done: string[] = [];
       for (let i = 0; i < queue.length; i += 1) {
@@ -1154,6 +1242,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
                 ? "Clear selection"
                 : "Select all"}
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)} disabled={selectedIds.size === 0 || postProgress !== null}>
+              <CalendarDays className="mr-2 h-4 w-4" />
+              Move to
+            </Button>
             <Button size="sm" onClick={() => void postSelected()} disabled={selectedItems.length === 0 || postProgress !== null}>
               {postProgress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               {postProgress ? `Posting ${postProgress.done}/${postProgress.total}…` : selectedItems.length ? `${reviewTab === "posted" ? "Post again" : "Post now"} (${selectedItems.length})` : reviewTab === "posted" ? "Post again" : "Post now"}
@@ -1463,6 +1555,8 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       </Sheet>
 
       {postDialog}
+      {timingDialog}
+      <MoveToWeekDialog open={moveOpen} onOpenChange={setMoveOpen} count={selectedIds.size} busy={moving} onMove={(w) => void moveSelected(w)} />
       <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <AlertDialogContent>
           <AlertDialogHeader>

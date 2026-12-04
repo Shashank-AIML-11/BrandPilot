@@ -70,7 +70,9 @@ export interface ContentItem {
   enabled: boolean;
   reviewed_at?: string | null;
   posted_at?: string | null;
-  style_meta?: { claims_left?: string | null } | null;
+  style_meta?: { claims_left?: string | null; manual_post_at?: string | null } | null;
+  /** Set on a weekly repeat: the id of the original card. */
+  repeat_of?: string | null;
 }
 
 /** Title the queue writes on a slot the AI failed to fill. Such a card has nothing to post. */

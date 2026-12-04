@@ -327,10 +327,15 @@ function extraBrandContext(brand: BrandRow): string {
   );
 }
 
+/** business_type holds one or more of walk_in / service_area / online, comma separated. */
+function businessTypes(brand: BrandRow): Set<string> {
+  return new Set(String(brand.business_type ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+}
+
 /** True when the brand serves people near a physical location, so content should reach them first. */
 export function isLocalBrand(brand: BrandRow): boolean {
-  const t = String(brand.business_type ?? "");
-  return (t === "walk_in" || t === "service_area") && !!String(brand.locality ?? brand.city ?? "").trim();
+  const t = businessTypes(brand);
+  return (t.has("walk_in") || t.has("service_area")) && !!String(brand.locality ?? brand.city ?? "").trim();
 }
 
 /**
@@ -347,7 +352,12 @@ export function localReachContext(brand: BrandRow): string {
   const marks = list(brand.landmarks, 4);
   const tags = list(brand.local_hashtags, 6);
   const radius = brand.service_radius_km ? `${brand.service_radius_km} km` : "";
-  const visit = brand.business_type === "walk_in";
+  const types = businessTypes(brand);
+  const ctas = [
+    ...(types.has("walk_in") ? ['"Visit us at [area]"', '"Drop by"', '"Get directions"'] : []),
+    ...(types.has("service_area") ? ['"We come to you in [area]"', '"Book a visit in [area]"'] : []),
+    ...(types.has("online") ? ['"Order online" (via the website)'] : []),
+  ];
   const facts =
     `\nBusiness area: ${area}` +
     (clean(brand.address) ? `\nAddress (use exactly as written): ${clean(brand.address)}${clean(brand.pincode) ? ` ${clean(brand.pincode)}` : ""}` : "") +
@@ -360,7 +370,7 @@ export function localReachContext(brand: BrandRow): string {
 - Write for people who live or work in or near ${area}. Name the area or city naturally in every caption, and in the hook or title of at least half the pieces ("${clean(brand.locality) || clean(brand.city)}, ...").
 - Where it reads naturally, mention one nearby area or landmark from the list above. Never invent an area, landmark, address, distance or travel time that is not listed.
 - Hashtags: include ${tags.length ? "1-3 of the local hashtags above plus " : ""}one city or area hashtag (for example #${(clean(brand.city) || clean(brand.locality)).replace(/[^A-Za-z0-9]/g, "")}) alongside the niche hashtags.
-- Calls to action are local: ${visit ? '"Visit us at [area]", "Drop by", "Get directions"' : '"We come to you in [area]", "Book a visit in [area]"'}${brand.whatsapp_number ? ', or WhatsApp the contact number' : ""}.
+- Calls to action are local, picked from: ${ctas.join(", ")}${brand.whatsapp_number ? ', or WhatsApp the contact number' : ""}. Vary them across pieces.${types.has("online") ? "\n- The business also sells online: most pieces stay local-first, and some may invite people outside the area to order online." : ""}
 - Image and video prompts show a local, Indian street or neighbourhood setting that fits ${clean(brand.city) || "the city"}; never show a famous monument or a specific real shop unless it is in the brand profile.
 - Local hooks that work: a nearby problem or moment ("Rainy evening in ${clean(brand.locality) || clean(brand.city)}?"), "${clean(brand.city)} people, ...", a local festival or season only when the content plan lists it for that date.
 === END LOCAL REACH ===`;

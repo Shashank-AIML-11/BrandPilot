@@ -136,7 +136,6 @@ const EMPTY: FormState = {
 };
 
 const BUSINESS_TYPES: Array<{ value: string; label: string }> = [
-  { value: "", label: "Choose one" },
   { value: "walk_in", label: "Customers visit us (shop, cafe, clinic, salon, office)" },
   { value: "service_area", label: "We go to customers in a local area (home services, delivery)" },
   { value: "online", label: "Online only / anywhere in India" },
@@ -146,6 +145,12 @@ const BUSINESS_TYPES: Array<{ value: string; label: string }> = [
 const toList = (v: string): string[] | null => {
   const items = v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
   return items.length ? items : null;
+};
+/** business_type holds one or more of walk_in / service_area / online, comma separated. */
+const typeSet = (v: string) => new Set(v.split(",").map((x) => x.trim()).filter(Boolean));
+const onlineOnly = (v: string) => {
+  const t = typeSet(v);
+  return t.size === 1 && t.has("online");
 };
 const fromList = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : "");
 
@@ -444,7 +449,7 @@ const COMPLETION_FIELDS: Array<{ key: keyof FormState; label: string }> = [
 /** Live "% complete" next to the heading: counts what is typed in the form (saved or not). Hover lists what is empty. */
 function ProfileCompletion({ form }: { form: FormState }) {
   // An online-only business has no city to fill in.
-  const fields = COMPLETION_FIELDS.filter((f) => !(f.key === "city" && form.business_type === "online"));
+  const fields = COMPLETION_FIELDS.filter((f) => !(f.key === "city" && onlineOnly(form.business_type)));
   const missing = fields.filter((f) => !String(form[f.key] ?? "").trim());
   const pct = Math.round(((fields.length - missing.length) / fields.length) * 100);
   const color = pct >= 100 ? "text-emerald-500" : pct >= 70 ? "text-amber-500" : "text-rose-500";
@@ -949,21 +954,30 @@ function BrandProfilePage() {
         title="Local reach"
         hint="Where your business is. LOVIZA uses it so your posts reach people near you first."
       >
-        <Field id="business_type" label="How do customers reach you?">
-          <select
-            id="business_type"
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={form.business_type}
-            onChange={(e) => set("business_type", e.target.value)}
-          >
-            {BUSINESS_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+        <Field id="business_type" label="How do customers reach you? (tick all that apply)">
+          <div id="business_type" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-6">
+            {BUSINESS_TYPES.map((t) => {
+              const chosen = typeSet(form.business_type);
+              return (
+                <label key={t.value} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-cyan-400"
+                    checked={chosen.has(t.value)}
+                    onChange={(e) => {
+                      if (e.target.checked) chosen.add(t.value);
+                      else chosen.delete(t.value);
+                      // Keep a stable order so the saved value doesn't flip between saves.
+                      set("business_type", BUSINESS_TYPES.map((b) => b.value).filter((v) => chosen.has(v)).join(","));
+                    }}
+                  />
+                  {t.label}
+                </label>
+              );
+            })}
+          </div>
         </Field>
-        {form.business_type !== "online" && (
+        {!onlineOnly(form.business_type) && (
           <>
             <Field id="address" label="Business address">
               <Input

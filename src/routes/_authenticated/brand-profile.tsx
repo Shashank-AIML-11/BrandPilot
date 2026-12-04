@@ -691,26 +691,20 @@ function BrandProfilePage() {
     [data, queryClient],
   );
 
-  // "Approve" on the website scan fills the form, then saves it once the new values are in state.
-  const [pendingSave, setPendingSave] = useState(false);
-  useEffect(() => {
-    if (!pendingSave) return;
-    setPendingSave(false);
-    save.mutate();
-  }, [pendingSave, save]);
-
-  const applyScan = (a: ScanApproval) => {
+  const applyScan = (a: ScanApproval & { filled: string[]; toCheck: string[] }) => {
     setForm((f) => ({
       ...f,
       ...a.fields,
       social_handles: { ...f.social_handles, ...a.handles },
       brand_colors: a.color ? { ...f.brand_colors, primary: a.color } : f.brand_colors,
     }));
-    if (!(a.fields.business_name ?? form.business_name).trim()) {
-      toast.message("Filled in. Add your business name, then press Save profile.");
-      return;
-    }
-    setPendingSave(true);
+    // Not saved yet: the person reviews the fields on the page, then presses Save profile.
+    toast.success(`Filled from your website: ${a.filled.join(", ") || "brand colour"}.`, {
+      description:
+        (a.toCheck.length ? `Please check (best guesses): ${a.toCheck.join(", ")}. ` : "") +
+        "Review the fields, then press Save profile. Discard undoes the scan.",
+      duration: 10000,
+    });
   };
 
   const set = (key: keyof FormState, value: string) => setForm((f) => ({ ...f, [key]: value }));

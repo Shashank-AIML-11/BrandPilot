@@ -37,6 +37,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
 import { Route as ApiPublicBlogBrandIdRouteImport } from './routes/api/public/blog/$brandId'
 import { Route as ApiPublicHooksAffiliatePayoutsRouteImport } from './routes/api/public/hooks/affiliate-payouts'
 import { Route as ApiPublicHooksBrandStrengthRouteImport } from './routes/api/public/hooks/brand-strength'
@@ -193,6 +194,11 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTrackRoute = ApiPublicTrackRouteImport.update({
+  id: '/api/public/track',
+  path: '/api/public/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBlogBrandIdRoute = ApiPublicBlogBrandIdRouteImport.update({
   id: '/api/public/blog/$brandId',
   path: '/api/public/blog/$brandId',
@@ -268,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/r/$code': typeof RCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
   '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
   '/api/public/hooks/brand-strength': typeof ApiPublicHooksBrandStrengthRoute
@@ -305,6 +312,7 @@ export interface FileRoutesByTo {
   '/r/$code': typeof RCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
   '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
   '/api/public/hooks/brand-strength': typeof ApiPublicHooksBrandStrengthRoute
@@ -344,6 +352,7 @@ export interface FileRoutesById {
   '/r/$code': typeof RCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/blog/$brandId': typeof ApiPublicBlogBrandIdRoute
   '/api/public/hooks/affiliate-payouts': typeof ApiPublicHooksAffiliatePayoutsRoute
   '/api/public/hooks/brand-strength': typeof ApiPublicHooksBrandStrengthRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/r/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/public/track'
     | '/api/public/blog/$brandId'
     | '/api/public/hooks/affiliate-payouts'
     | '/api/public/hooks/brand-strength'
@@ -420,6 +430,7 @@ export interface FileRouteTypes {
     | '/r/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/public/track'
     | '/api/public/blog/$brandId'
     | '/api/public/hooks/affiliate-payouts'
     | '/api/public/hooks/brand-strength'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/r/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/public/track'
     | '/api/public/blog/$brandId'
     | '/api/public/hooks/affiliate-payouts'
     | '/api/public/hooks/brand-strength'
@@ -480,6 +492,7 @@ export interface RootRouteChildren {
   RCodeRoute: typeof RCodeRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiPublicTrackRoute: typeof ApiPublicTrackRoute
   ApiPublicBlogBrandIdRoute: typeof ApiPublicBlogBrandIdRoute
   ApiPublicHooksAffiliatePayoutsRoute: typeof ApiPublicHooksAffiliatePayoutsRoute
   ApiPublicHooksBrandStrengthRoute: typeof ApiPublicHooksBrandStrengthRoute
@@ -688,6 +701,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/track': {
+      id: '/api/public/track'
+      path: '/api/public/track'
+      fullPath: '/api/public/track'
+      preLoaderRoute: typeof ApiPublicTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/blog/$brandId': {
       id: '/api/public/blog/$brandId'
       path: '/api/public/blog/$brandId'
@@ -811,6 +831,7 @@ const rootRouteChildren: RootRouteChildren = {
   RCodeRoute: RCodeRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiPublicTrackRoute: ApiPublicTrackRoute,
   ApiPublicBlogBrandIdRoute: ApiPublicBlogBrandIdRoute,
   ApiPublicHooksAffiliatePayoutsRoute: ApiPublicHooksAffiliatePayoutsRoute,
   ApiPublicHooksBrandStrengthRoute: ApiPublicHooksBrandStrengthRoute,

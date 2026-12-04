@@ -8,6 +8,7 @@ import { getAutomationStatus } from "@/lib/automation-status.functions";
 import {
   addDays,
   addMonths,
+  differenceInCalendarDays,
   eachDayOfInterval,
   endOfMonth,
   format,
@@ -27,6 +28,7 @@ import {
   Send,
   ImageOff,
   CheckCircle2,
+  CalendarDays,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +40,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PlatformIcon, PlatformLogo } from "@/components/platform-icon";
 import { usePostConfirm } from "@/components/post-confirm";
+import { usePostTiming } from "@/components/schedule-posts";
+import { recordPostWithoutReviewConsent } from "@/lib/post-consent.functions";
+import { POST_WITHOUT_REVIEW_TEXT } from "@/lib/post-consent";
+import { MoveToWeekDialog } from "@/components/move-to-week";
 import { CampaignDialog } from "@/components/campaign-dialog";
 import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 
@@ -212,7 +218,11 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const [finishing, setFinishing] = useState(false);
   const [postProgress, setPostProgress] = useState<{ done: number; total: number } | null>(null);
   const { ask: askPost, dialog: postDialog } = usePostConfirm();
+  const { ask: askTiming, dialog: timingDialog } = usePostTiming();
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
   const publishItem = useServerFn(publishContentItem);
+  const recordConsent = useServerFn(recordPostWithoutReviewConsent);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [detail, setDetail] = useState<ContentItem | null>(null);
 
@@ -663,9 +673,140 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ["content"] });
     }
 
+    /** Posting schedule: each card goes out on its day at the chosen time (India time); the publishing job posts it. */
+    async function scheduleSelected(queue: ContentItem[], slot: string) {
+      const failures: string[] = [];
+      for (const item of queue) {
+        const day = item.scheduled_date >= todayKey ? item.scheduled_date : todayKey;
+        const postAt = new Date(`${day}T${slot}:00+05:30`).toISOString();
+        const { error } = await supabase
+          .from("content_items")
+          .update({
+            style_meta: { ...(item.style_meta ?? {}), manual_post_at: postAt },
+            status: "scheduled",
+            enabled: true,
+            autopost: true,
+          } as never)
+          .eq("id", item.id);
+        if (error) failures.push(`“${item.title}”: ${error.message}`);
+      }
+      for (const f of failures) toast.error(f);
+      if (failures.length < queue.length) {
+        toast.success("Posting schedule is created. Scheduled content will be posted at the scheduled time.");
+      }
+      setSelectedIds(new Set());
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
+    /**
+     * Move the ticked cards (and their repeats) to the earliest chosen week, keeping each card's weekday.
+     * Every further chosen week gets a copy of the same cards (a repeat stays attached to its copied original).
+     */
+    async function moveSelected(weekStarts: string[]) {
+      const weeks = [...weekStarts].sort();
+      if (weeks.length === 0) return;
+      const chosen = items.filter((i) => selectedIds.has(i.id) && !isFailedItem(i));
+      let skippedPosted = 0;
+      const groups: Array<{ root: ContentItem; members: ContentItem[] }> = [];
+      const seen = new Set<string>();
+      for (const item of chosen) {
+        if (item.status === "posted") {
+          skippedPosted += 1;
+          continue;
+        }
+        if (seen.has(item.id)) continue;
+        const members = [item, ...items.filter((r) => r.repeat_of === item.id && r.status !== "posted" && !seen.has(r.id))];
+        for (const m of members) seen.add(m.id);
+        groups.push({ root: item, members });
+      }
+      if (groups.length === 0) {
+        toast.info(skippedPosted ? "Posted cards cannot be moved." : "Nothing to move.");
+        setMoveOpen(false);
+        return;
+      }
+      const shiftFor = (root: ContentItem, week: string) => {
+        const weekday = (parseISO(root.scheduled_date).getDay() + 6) % 7; // 0 = Monday
+        return differenceInCalendarDays(addDays(parseISO(week), weekday), parseISO(root.scheduled_date));
+      };
+      const withoutPostTime = (meta: ContentItem["style_meta"]) => {
+        const { manual_post_at: _drop, ...rest } = (meta ?? {}) as Record<string, unknown>;
+        void _drop;
+        return rest; // a posting time set for the old day no longer applies
+      };
+      setMoving(true);
+      let moved = 0;
+      let copied = 0;
+      // 1) The cards themselves go to the earliest week.
+      for (const g of groups) {
+        const shift = shiftFor(g.root, weeks[0]!);
+        for (const m of g.members) {
+          const { error } = await supabase
+            .from("content_items")
+            .update({
+              scheduled_date: format(addDays(parseISO(m.scheduled_date), shift), "yyyy-MM-dd"),
+              style_meta: withoutPostTime(m.style_meta),
+            } as never)
+            .eq("id", m.id);
+          if (error) toast.error(`“${m.title}”: ${error.message}`);
+          else moved += 1;
+        }
+      }
+      // 2) A copy for each further week.
+      const NOT_COPIED = ["id", "created_at", "updated_at", "posted_at", "impressions", "clicks", "engagements", "metrics_updated_at", "published_channels", "publish_attempts", "video_job_id"];
+      for (const week of weeks.slice(1)) {
+        const rows: Array<Record<string, unknown>> = [];
+        for (const g of groups) {
+          const shift = shiftFor(g.root, week);
+          const newId = new Map<string, string>(g.members.map((m) => [m.id, crypto.randomUUID()]));
+          for (const m of g.members) {
+            const row: Record<string, unknown> = { ...(m as unknown as Record<string, unknown>) };
+            for (const k of NOT_COPIED) delete row[k];
+            row["id"] = newId.get(m.id);
+            row["scheduled_date"] = format(addDays(parseISO(m.scheduled_date), shift), "yyyy-MM-dd");
+            row["style_meta"] = withoutPostTime(m.style_meta);
+            row["status"] = "scheduled";
+            row["repeat_of"] = m.repeat_of ? (newId.get(m.repeat_of) ?? null) : null;
+            rows.push(row);
+          }
+        }
+        if (rows.length === 0) continue;
+        const { error } = await supabase.from("content_items").insert(rows as never);
+        if (error) toast.error(`Copy to week of ${format(parseISO(week), "d MMM")}: ${error.message}`);
+        else copied += rows.length;
+      }
+      setMoving(false);
+      setMoveOpen(false);
+      setSelectedIds(new Set());
+      if (moved) {
+        toast.success(
+          `Moved ${moved} card${moved === 1 ? "" : "s"} to the week of ${format(parseISO(weeks[0]!), "d MMM yyyy")}` +
+            (copied ? ` and placed ${copied} cop${copied === 1 ? "y" : "ies"} in ${weeks.length - 1} more week${weeks.length === 2 ? "" : "s"}.` : "."),
+        );
+      }
+      if (skippedPosted) toast.info(`${skippedPosted} posted card${skippedPosted === 1 ? " was" : "s were"} not moved.`);
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
     async function postSelected() {
       const queue = selectedItems;
       if (queue.length === 0) return;
+      // Not reviewed yet (only the owner account can select such cards): ask before anything else.
+      const unreviewed = queue.filter((q) => q.status !== "posted" && !q.reviewed_at).length;
+      if (unreviewed > 0) {
+        const go = await askPost(
+          "Content is not reviewed",
+          `${unreviewed === queue.length ? "" : `${unreviewed} of the ${queue.length} selected cards are not reviewed. `}${POST_WITHOUT_REVIEW_TEXT}`,
+          { cancel: "Cancel", confirm: "Continue" },
+        );
+        if (!go) return;
+        // Legal record of this choice. If it cannot be saved, nothing is posted.
+        try {
+          await recordConsent({ data: { itemIds: queue.filter((q) => q.status !== "posted" && !q.reviewed_at).map((q) => q.id) } });
+        } catch (error) {
+          toast.error(`Your consent could not be recorded, so nothing was posted. ${error instanceof Error ? error.message : ""}`.trim());
+          return;
+        }
+      }
       const reposts = queue.filter((q) => q.status === "posted").length;
       const what = reposts === queue.length ? "again" : "now";
       const yes = await askPost(
@@ -673,6 +814,15 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
         `${queue.length} piece${queue.length === 1 ? "" : "s"} will be published ${what} to your connected handles${reposts ? ` (${reposts} already posted before, so it will be a repost)` : ""}.`,
       );
       if (!yes) return;
+      // Cards not yet posted: pick when they go out. Reposts ("Post again") still go out straight away.
+      if (queue.every((q) => q.status !== "posted")) {
+        const timing = await askTiming({ count: queue.length, dates: queue.map((q) => q.scheduled_date) });
+        if (timing === null) return;
+        if (timing !== "now") {
+          await scheduleSelected(queue, timing);
+          return;
+        }
+      }
       setPostProgress({ done: 0, total: queue.length });
       const done: string[] = [];
       for (let i = 0; i < queue.length; i += 1) {
@@ -824,7 +974,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       // Hide (not delete) this week's content from the calendar. It stays in the database and the Library.
       const { error: hideError } = await supabase
         .from("content_items")
-        .update({ calendar_hidden: true } as never)
+        .update({ calendar_hidden: true, enabled: false, autopost: false } as never)
         .eq("user_id", userData.user.id)
         .match(brandFilter)
         .or(NOT_CAMPAIGN)
@@ -1154,6 +1304,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
                 ? "Clear selection"
                 : "Select all"}
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)} disabled={selectedIds.size === 0 || postProgress !== null}>
+              <CalendarDays className="mr-2 h-4 w-4" />
+              Move to
+            </Button>
             <Button size="sm" onClick={() => void postSelected()} disabled={selectedItems.length === 0 || postProgress !== null}>
               {postProgress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               {postProgress ? `Posting ${postProgress.done}/${postProgress.total}…` : selectedItems.length ? `${reviewTab === "posted" ? "Post again" : "Post now"} (${selectedItems.length})` : reviewTab === "posted" ? "Post again" : "Post now"}
@@ -1463,6 +1617,8 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       </Sheet>
 
       {postDialog}
+      {timingDialog}
+      <MoveToWeekDialog open={moveOpen} onOpenChange={setMoveOpen} count={selectedIds.size} busy={moving} onMove={(w) => void moveSelected(w)} />
       <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <AlertDialogContent>
           <AlertDialogHeader>

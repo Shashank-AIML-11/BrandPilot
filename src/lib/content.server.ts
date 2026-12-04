@@ -755,7 +755,7 @@ Rules:
 - Titles reference the brand's actual product/service/audience/keyword — no generic titles or buzzwords.
 - summary: which product/service + value prop + who it's for.
 - hashtags: one space-separated string, 4-6 tags from the brand's keywords/niche/name.
-- caption: ready-to-post, platform-appropriate length and tone, in the brand's voice.
+- caption: ready-to-post, platform-appropriate length and tone, in the brand's voice. Never put labels such as "CTA:", "Hook:" or "Body:" in the caption; write the call to action as a normal sentence.
 - script (video types): spoken narration, [HOOK]/[BODY]/[CTA] markers, full sentences (no bullet fragments), names the business + product. Reels/Shorts/TikTok: 15-45s. product_service_video: 60-90s.
 - image_prompt: on-image text lines for single-image types (drawn from real brand products/propositions). The FIRST line is the poster headline: a specific, concrete benefit or fact taken from the brand information, 3-8 words. Never a label or teaser such as "A day in...", "3 wins", "Our story", "Behind the scenes", "Meet...". Never a number, percentage or duration that is not in the brand information. for video types, describes the thumbnail with a short (max 5 words) headline.
 - slides (carousel only): 3-6 objects, each with headline + one-line subtext + its own image_prompt, forming one argument (hook → proof → CTA).
@@ -775,6 +775,15 @@ interface RowInput {
   autopost?: boolean;
   /** Style chosen by the variety planner for each piece, keyed "date|type|index". */
   styles?: Map<string, unknown> | null;
+}
+
+/** Removes template labels the writer sometimes leaves in a caption: "**CTA**:", "CTA:", "Hook:", "[CTA]". */
+export function stripCaptionLabels(value: string): string {
+  return value
+    .replace(/^[ \t]*(?:\*\*|__)?\[?(?:CTA|Call to action|Hook|Body)\]?(?:\*\*|__)?[ \t]*[:\-–—][ \t]*(?:\*\*|__)?/gim, "")
+    .replace(/^[ \t]*\[(?:HOOK|BODY|CTA)\][ \t]*/gim, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function clean(value: unknown, fallback = ""): string {
@@ -914,7 +923,7 @@ export function rowsForDay(
           platforms,
           title: clean(piece.title, `Carousel ${i + 1}`),
           summary: clean(piece.summary),
-          caption: clean(piece.caption),
+          caption: stripCaptionLabels(clean(piece.caption)),
           hashtags: clean(piece.hashtags),
           carousel_slides: slides,
           scheduled_time: timeFor(type, i, piece),
@@ -930,7 +939,7 @@ export function rowsForDay(
         title: clean(piece.title, `${TYPE_LABEL[type]} ${i + 1}`),
         summary: clean(piece.summary),
         body: type === "blog" ? clean(piece.body) : "",
-        caption: clean(piece.caption),
+        caption: stripCaptionLabels(clean(piece.caption)),
         hashtags: clean(piece.hashtags),
         image_prompt: clean(piece.image_prompt),
         video_script: isVideoType(type) ? clean(piece.script) : "",

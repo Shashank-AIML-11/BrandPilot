@@ -163,11 +163,12 @@ export async function runAutoGeneration(admin: Admin, now = new Date()) {
           });
           if (!activeDates.length) continue;
 
-          // Skip if content for these days already exists.
+          // Skip if content for these days already exists (archived cards in the Library don't count).
           const { count } = await admin
             .from("content_items")
             .select("id", { count: "exact", head: true })
             .eq("brand_id", b.id)
+            .eq("calendar_hidden", false)
             .or(NOT_CAMPAIGN)
             .in("scheduled_date", activeDates);
           if (count) { result.skipped += 1; continue; }

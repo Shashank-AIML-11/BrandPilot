@@ -17,6 +17,11 @@ describe("logo variants", () => {
     expect([out[0], out[1], out[2]]).toEqual([15, 23, 42]);
     expect([out[4], out[5], out[6]]).toEqual([0, 200, 230]);
   });
+  it("also darkens off-white, lightly tinted letters but keeps a saturated cyan", () => {
+    const out = recolour(px(2, 1, [[0, 0, [200, 235, 255, 255]], [1, 0, [0, 190, 255, 255]]]), false);
+    expect([out[0], out[1], out[2]]).toEqual([15, 23, 42]);
+    expect([out[4], out[5], out[6]]).toEqual([0, 190, 255]);
+  });
   it("turns dark letters white on dark backgrounds", () => {
     const out = recolour(px(1, 1, [[0, 0, [10, 10, 10, 255]]]), true);
     expect([out[0], out[1], out[2]]).toEqual([255, 255, 255]);

@@ -461,7 +461,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Menu className="h-5 w-5" />
         </Button>
         <Link to="/calendar" className="font-display text-lg font-bold tracking-tight">
-          LOVIZA<span className="text-[1.2em] text-primary">AI</span>
+          LOVIZA<span className="text-[1.2em] text-primary">AI</span><span className="ml-1 align-baseline text-[0.5em] font-semibold tracking-wide text-muted-foreground">BETA</span>
         </Link>
       </header>
 
@@ -511,7 +511,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <div className="flex h-10 flex-none items-center justify-between pr-2">
           <Link to="/calendar" className="flex h-10 items-center px-4 font-display text-lg font-bold tracking-tight">
-            LOVIZA<span className="text-[1.2em] text-primary">AI</span>
+            LOVIZA<span className="text-[1.2em] text-primary">AI</span><span className="ml-1 align-baseline text-[0.5em] font-semibold tracking-wide text-muted-foreground">BETA</span>
           </Link>
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close navigation">
             <X className="h-5 w-5" />

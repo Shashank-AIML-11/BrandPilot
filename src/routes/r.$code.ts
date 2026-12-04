@@ -9,6 +9,8 @@ async function handle(request: Request, code: string) {
   const { parseTrackedCode, isBotAgent, withUtm, idRangeForPrefix } = await import("@/lib/tracked-links");
   const { websiteUrl, whatsappLink } = await import("@/lib/caption-url");
   const home = (process.env["PUBLIC_APP_URL"] ?? "https://app.loviza.click").replace(/\/$/, "");
+  const { rateLimited } = await import("@/lib/rate-limit.server");
+  if (rateLimited(request, "tracked-link", 120)) return new Response("Too many requests", { status: 429 });
   const parsed = parseTrackedCode(code);
   if (!parsed) return Response.redirect(home, 302);
 

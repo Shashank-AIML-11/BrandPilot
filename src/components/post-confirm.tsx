@@ -15,15 +15,20 @@ import {
  * `ask(title, text)` resolves true on "Yes, post" and false on "Discard" (or when the box is closed).
  * Render `dialog` once in the component.
  */
-export function usePostConfirm(): { ask: (title: string, text: string) => Promise<boolean>; dialog: ReactNode } {
-  const [state, setState] = useState<{ title: string; text: string } | null>(null);
+export interface PostConfirmLabels {
+  cancel?: string;
+  confirm?: string;
+}
+
+export function usePostConfirm(): { ask: (title: string, text: string, labels?: PostConfirmLabels) => Promise<boolean>; dialog: ReactNode } {
+  const [state, setState] = useState<{ title: string; text: string; labels?: PostConfirmLabels | undefined } | null>(null);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
-  const ask = useCallback((title: string, text: string) => {
+  const ask = useCallback((title: string, text: string, labels?: PostConfirmLabels) => {
     return new Promise<boolean>((resolve) => {
       resolver.current?.(false);
       resolver.current = resolve;
-      setState({ title, text });
+      setState({ title, text, labels });
     });
   }, []);
 
@@ -41,8 +46,8 @@ export function usePostConfirm(): { ask: (title: string, text: string) => Promis
           <AlertDialogDescription>{state?.text ?? ""}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => close(false)}>Discard</AlertDialogCancel>
-          <AlertDialogAction onClick={() => close(true)}>Yes, post</AlertDialogAction>
+          <AlertDialogCancel onClick={() => close(false)}>{state?.labels?.cancel ?? "Discard"}</AlertDialogCancel>
+          <AlertDialogAction onClick={() => close(true)}>{state?.labels?.confirm ?? "Yes, post"}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -68,16 +68,22 @@ export function trimPng(png: RGBA): { width: number; height: number; data: Buffe
 }
 
 /**
- * Recolours the plain (grey/white/black) letters of a logo, keeping its coloured parts (such as a cyan "AI").
+ * Recolours the plain letters of a logo, keeping its strongly coloured parts (such as a cyan "AI").
  * `onDark` true: dark letters become white. false: light letters become navy.
+ * "Plain" means low saturation, so off-white or lightly tinted letters (e.g. #E6F4FF) count too; a raw RGB-range
+ * test missed those and left near-white letters invisible on light scenes.
  */
 export function recolour(png: RGBA, onDark: boolean): Buffer {
   const out = Buffer.from(png.data);
+  const plain = (r: number, g: number, b: number) => {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    return max === 0 || (max - min) / max < 0.35;
+  };
   for (let i = 0; i < png.width * png.height; i += 1) {
+    if (out[i * 4 + 3]! === 0) continue;
     const r = out[i * 4]!, g = out[i * 4 + 1]!, b = out[i * 4 + 2]!;
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    const neutral = Math.max(r, g, b) - Math.min(r, g, b) < 48;
-    if (!neutral) continue;
+    if (!plain(r, g, b)) continue;
     if (onDark && lum < 130) { out[i * 4] = 255; out[i * 4 + 1] = 255; out[i * 4 + 2] = 255; }
     if (!onDark && lum > 130) { out[i * 4] = 15; out[i * 4 + 1] = 23; out[i * 4 + 2] = 42; }
   }

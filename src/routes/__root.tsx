@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { CookieConsent } from "@/components/cookie-consent";
+import { trackPageView } from "@/lib/visit-tracker";
 import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
@@ -138,6 +139,15 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  // Cookie-free visit counting for the admin Traffic tab (page views and time in view).
+  useEffect(() => {
+    const track = () => trackPageView("app", "/api/public/track", window.location.pathname);
+    track();
+    return router.subscribe("onResolved", (e) => {
+      if (e.pathChanged) track();
+    });
+  }, [router]);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {

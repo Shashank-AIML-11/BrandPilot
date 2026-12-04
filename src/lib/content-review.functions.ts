@@ -34,8 +34,9 @@ function weekKey(date: string): string {
 }
 
 /**
- * Reject a card during manual review: removes it and its weekly repeats. Free.
- * Rejecting a repeat removes the whole group (the original and every repeat).
+ * Reject a card during manual review: takes it and its weekly repeats off the calendar. Free.
+ * Rejecting a repeat rejects the whole group (the original and every repeat). The cards are archived,
+ * not deleted: never posted, but still in the Content Library.
  */
 export const rejectContentItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -51,13 +52,10 @@ export const rejectContentItem = createServerFn({ method: "POST" })
     if (!item) throw new Error("Card not found.");
     if (item.status === "posted") throw new Error("A posted card cannot be rejected.");
     const rootId = item.repeat_of ?? item.id;
-    // Repeats are removed by the ON DELETE CASCADE on repeat_of.
-    const { error: delError } = await (context.supabase as unknown as Db)
-      .from("content_items")
-      .delete()
-      .eq("id", rootId)
-      .eq("user_id", context.userId);
-    if (delError) throw new Error(delError.message);
+    const { archiveContent } = await import("@/lib/archive-content.server");
+    await archiveContent(context.supabase as unknown as Db, (q) =>
+      q.or(`id.eq.${rootId},repeat_of.eq.${rootId}`).eq("user_id", context.userId).neq("status", "posted"),
+    );
     return { removedId: rootId };
   });
 

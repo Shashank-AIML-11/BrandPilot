@@ -1,3 +1,4 @@
+import { MarkdownText } from "@/components/markdown-text";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,7 +71,9 @@ export interface ContentItem {
   enabled: boolean;
   reviewed_at?: string | null;
   posted_at?: string | null;
-  style_meta?: { claims_left?: string | null } | null;
+  style_meta?: { claims_left?: string | null; manual_post_at?: string | null } | null;
+  /** Set on a weekly repeat: the id of the original card. */
+  repeat_of?: string | null;
 }
 
 /** Title the queue writes on a slot the AI failed to fill. Such a card has nothing to post. */
@@ -269,7 +272,8 @@ export function ContentDetailDialog({
   if (!item) return null;
 
   const hasMedia = VIDEO_TYPES.includes(item.type) || IMAGE_TYPES.includes(item.type) || item.type === "carousel";
-  const heldBack = Boolean(item.style_meta?.claims_left);
+  // Once a person has reviewed the card, the editor's hold is lifted: no warning, and it can be posted.
+  const heldBack = Boolean(item.style_meta?.claims_left) && !item.reviewed_at;
   const canPost = !isFailedItem(item) && (item.status === "posted" || Boolean(item.reviewed_at));
 
   return (
@@ -293,8 +297,7 @@ export function ContentDetailDialog({
                 <PlatformLogo key={n} name={n} size={22} />
               ))}
             </span>
-          </div>
-          <div className="mt-3 flex flex-nowrap items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex flex-nowrap items-center gap-1.5 sm:gap-2">
             {(onFinishReview || heldBack) && item.status !== "posted" && (!item.reviewed_at || heldBack) && !isFailedItem(item) && item.status !== "draft" && (
               <>
                 <Button
@@ -338,6 +341,7 @@ export function ContentDetailDialog({
                 {post.isPending ? "Posting…" : "Post Now"}
               </Button>
             )}
+          </div>
           </div>
           <DialogTitle className="pt-3 text-lg sm:text-xl">{item.title}</DialogTitle>
         </DialogHeader>
@@ -437,8 +441,8 @@ export function ContentDetailDialog({
         </div>
         <div className="min-w-0 space-y-4">
         {item.body && (
-          <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm leading-relaxed">
-            {item.body}
+          <article className="rounded-xl border border-border bg-card p-4 text-sm">
+            <MarkdownText text={item.body} />
           </article>
         )}
 

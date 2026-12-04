@@ -27,6 +27,7 @@ import { AdminReadiness } from "@/components/admin-readiness";
 import { AdminGrowthPlan } from "@/components/admin-growth-plan";
 import { AdminApiCosts } from "@/components/admin-api-costs";
 import { AdminBrandLibrary } from "@/components/admin-brand-library";
+import { AdminSiteAnalytics } from "@/components/admin-site-analytics";
 import {
   Table,
   TableHeader,
@@ -155,6 +156,7 @@ function AdminPage() {
             <TabsTrigger value="automation">Automation</TabsTrigger>
             <TabsTrigger value="brain">Brain</TabsTrigger>
             <TabsTrigger value="growth">Growth Plan</TabsTrigger>
+            <TabsTrigger value="traffic">Traffic</TabsTrigger>
             <TabsTrigger value="costs">Costs</TabsTrigger>
             <TabsTrigger value="library">Library</TabsTrigger>
             <TabsTrigger value="readiness">Readiness</TabsTrigger>
@@ -428,6 +430,10 @@ function AdminPage() {
 
         <TabsContent value="growth" className="pt-4">
           <AdminGrowthPlan />
+        </TabsContent>
+
+        <TabsContent value="traffic" className="pt-4">
+          <AdminSiteAnalytics />
         </TabsContent>
 
         <TabsContent value="costs" className="pt-4">

@@ -78,6 +78,7 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
     .eq("status", "scheduled")
     .eq("enabled", true)
     .eq("autopost", true)
+    .eq("calendar_hidden", false) // cards cleared from the calendar (Refresh, regenerate, reject) never auto-post
     .lte("scheduled_date", today)
     .lt("publish_attempts", 3);
   // Whether a card is due depends on its owner's slot, which is checked below. A wider
@@ -154,15 +155,23 @@ export async function processPublishQueue(admin: Admin, opts: PublishQueueOption
 
   // Campaign cards (owner only) carry their own date and time and ignore the account slot.
   const isCampaignRow = (row: (typeof rows)[number]) => row.style_meta?.["campaign"] === true;
+  // Cards the user scheduled from the calendar ("Post now" > pick a time) carry their own posting moment.
+  const manualAt = (row: (typeof rows)[number]): number | null => {
+    const v = row.style_meta?.["manual_post_at"];
+    const t = typeof v === "string" ? Date.parse(v) : NaN;
+    return Number.isFinite(t) ? t : null;
+  };
   const now = { today, time };
 
   const due = rows
     .filter((row) => allowedUsers.has(row.user_id))
-    .filter((row) => isCampaignRow(row) || autopostUsers.has(row.user_id))
+    .filter((row) => isCampaignRow(row) || manualAt(row) !== null || autopostUsers.has(row.user_id))
     .filter((row) => !opts.skipIds?.has(row.id))
     // Post only inside the window that opens at the owner's slot (campaign cards: at their own time).
     .filter((row) =>
-      isCampaignRow(row)
+      manualAt(row) !== null
+        ? opts.ignoreTime || Date.now() >= (manualAt(row) as number)
+        : isCampaignRow(row)
         ? opts.ignoreTime || isCampaignDue(row.scheduled_date, row.scheduled_time, now)
         : opts.ignoreTime || isInSlotWindow(slotByUser.get(row.user_id) ?? DEFAULT_SLOT, time),
     )

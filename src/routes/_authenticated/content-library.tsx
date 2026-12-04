@@ -1,3 +1,4 @@
+import { markdownToPlain } from "@/components/markdown-text";
 import { useBrandScope } from "@/lib/brand-scope";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -105,7 +106,7 @@ async function downloadItem(item: ContentItem) {
     for (const f of files) await saveFile(f.url, f.name);
     return;
   }
-  const text = [item.title, "", item.body || item.caption || item.summary || "", item.hashtags ? `\n${item.hashtags}` : ""].join("\n").trim();
+  const text = [item.title, "", markdownToPlain(item.body || item.caption || item.summary || ""), item.hashtags ? `\n${item.hashtags}` : ""].join("\n").trim();
   if (!text || item.title === text) {
     toast.error("Nothing to download yet — the media is still being prepared.");
     return;
@@ -463,6 +464,9 @@ function ContentLibraryPage() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-muted-foreground">
                             {format(new Date(item.scheduled_date), "d MMM yyyy")}
+                            {(item as { calendar_hidden?: boolean }).calendar_hidden && item.status !== "posted" && (
+                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px]">Not posted</span>
+                            )}
                           </span>
                           <PlatformIcon type={item.type} size={22} />
                         </div>

@@ -41,6 +41,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PlatformIcon, PlatformLogo } from "@/components/platform-icon";
 import { usePostConfirm } from "@/components/post-confirm";
 import { usePostTiming } from "@/components/schedule-posts";
+import { recordPostWithoutReviewConsent } from "@/lib/post-consent.functions";
+import { POST_WITHOUT_REVIEW_TEXT } from "@/lib/post-consent";
 import { MoveToWeekDialog } from "@/components/move-to-week";
 import { CampaignDialog } from "@/components/campaign-dialog";
 import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
@@ -220,6 +222,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const [moveOpen, setMoveOpen] = useState(false);
   const [moving, setMoving] = useState(false);
   const publishItem = useServerFn(publishContentItem);
+  const recordConsent = useServerFn(recordPostWithoutReviewConsent);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [detail, setDetail] = useState<ContentItem | null>(null);
 
@@ -792,10 +795,17 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       if (unreviewed > 0) {
         const go = await askPost(
           "Content is not reviewed",
-          `${unreviewed === queue.length ? "The selected content is" : `${unreviewed} of the ${queue.length} selected cards are`} not reviewed. Do you want to post without review?`,
+          `${unreviewed === queue.length ? "" : `${unreviewed} of the ${queue.length} selected cards are not reviewed. `}${POST_WITHOUT_REVIEW_TEXT}`,
           { cancel: "Cancel", confirm: "Continue" },
         );
         if (!go) return;
+        // Legal record of this choice. If it cannot be saved, nothing is posted.
+        try {
+          await recordConsent({ data: { itemIds: queue.filter((q) => q.status !== "posted" && !q.reviewed_at).map((q) => q.id) } });
+        } catch (error) {
+          toast.error(`Your consent could not be recorded, so nothing was posted. ${error instanceof Error ? error.message : ""}`.trim());
+          return;
+        }
       }
       const reposts = queue.filter((q) => q.status === "posted").length;
       const what = reposts === queue.length ? "again" : "now";

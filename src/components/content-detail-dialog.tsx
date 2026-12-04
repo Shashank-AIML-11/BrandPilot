@@ -1,3 +1,4 @@
+import { MarkdownText } from "@/components/markdown-text";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -440,8 +441,8 @@ export function ContentDetailDialog({
         </div>
         <div className="min-w-0 space-y-4">
         {item.body && (
-          <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm leading-relaxed">
-            {item.body}
+          <article className="rounded-xl border border-border bg-card p-4 text-sm">
+            <MarkdownText text={item.body} />
           </article>
         )}
 

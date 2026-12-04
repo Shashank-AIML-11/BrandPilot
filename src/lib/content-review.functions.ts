@@ -113,17 +113,9 @@ export const rewriteContentItemText = createServerFn({ method: "POST" })
     if (!brand) throw new Error("Brand profile not found.");
 
     const video = isVideoType(item.type);
-    const prompt = `${brandContext(brand as never)}
-
-Rewrite the text of ONE existing ${item.type} post. Keep the same topic and the same facts; use a fresh angle and fresh wording, as a different, better take. The picture/video stays as it is, so the text must still fit it.
-
-CURRENT POST
-Title: ${item.title}
-Summary: ${item.summary ?? ""}
-Caption: ${item.caption ?? ""}
-Hashtags: ${item.hashtags ?? ""}
-${item.type === "blog" ? `Body: ${item.body ?? ""}\n` : ""}${video ? `Script: ${item.video_script ?? ""}\n` : ""}
-Return JSON with title, summary, caption, hashtags${item.type === "blog" ? ", body" : ""}${video ? ", script" : ""}. Use "" for any field you are not rewriting.`;
+    const { knowledgeContext } = await import("@/lib/brand-knowledge.server");
+    const { unsupportedClaims, plainDashes } = await import("@/lib/content-quality.server");
+    const brandText = brandContext(brand as never) + (await knowledgeContext(supabaseAdmin, brand.id).catch(() => ""));
 
     const props: Record<string, unknown> = {
       title: { type: "string" },
@@ -133,26 +125,48 @@ Return JSON with title, summary, caption, hashtags${item.type === "blog" ? ", bo
       body: { type: "string" },
       script: { type: "string" },
     };
-    const out = await chatJSON<Record<string, string>>(SYSTEM_PROMPT, prompt, {
-      type: "object",
-      properties: props,
-      required: Object.keys(props),
-      additionalProperties: false,
-    });
+    const schema = { type: "object", properties: props, required: Object.keys(props), additionalProperties: false };
 
-    const pick = (key: string, old: string | null | undefined) => {
-      const v = typeof out[key] === "string" ? out[key].trim() : "";
-      return v || old || "";
-    };
+    // Same rules the post gate uses: the new text must pass them, or the card stays held back.
+    const asRow = (o: Record<string, unknown>) => ({ ...(item as unknown as Record<string, unknown>), ...o });
+    let todo = unsupportedClaims(asRow({}), brandText);
+    let best: Record<string, unknown> | null = null;
+    let left: string[] = todo;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const prompt = `${brandText}
+
+Rewrite the text of ONE existing ${item.type} post. Keep the same topic and the same facts; use a fresh angle and fresh wording, as a different, better take. The picture/video stays as it is, so the text must still fit it. Use only facts from the brand information above: no invented numbers, offers, events or customer stories. Include at least one of the focus keywords exactly as written.
+${todo.length ? `\nThe current text breaks these rules, so fix them: ${todo.join("; ")}\n` : ""}
+CURRENT POST
+Title: ${item.title}
+Summary: ${item.summary ?? ""}
+Caption: ${item.caption ?? ""}
+Hashtags: ${item.hashtags ?? ""}
+${item.type === "blog" ? `Body: ${item.body ?? ""}\n` : ""}${video ? `Script: ${item.video_script ?? ""}\n` : ""}
+Return JSON with title, summary, caption, hashtags${item.type === "blog" ? ", body" : ""}${video ? ", script" : ""}. Use "" for any field you are not rewriting.`;
+      const out = await chatJSON<Record<string, string>>(SYSTEM_PROMPT, prompt, schema, attempt > 0 ? { temperature: 0.8 } : {});
+      const pick = (key: string, old: string | null | undefined) => {
+        const v = typeof out[key] === "string" ? plainDashes(out[key].trim()) : "";
+        return v || old || "";
+      };
+      const cand: Record<string, unknown> = {
+        title: pick("title", item.title),
+        summary: pick("summary", item.summary),
+        caption: pick("caption", item.caption),
+        hashtags: pick("hashtags", item.hashtags),
+      };
+      if (item.type === "blog") cand["body"] = pick("body", item.body);
+      if (video) cand["video_script"] = pick("script", item.video_script);
+      left = unsupportedClaims(asRow(cand), brandText);
+      best = cand;
+      if (!left.length) break;
+      todo = left;
+    }
     const patch: Record<string, unknown> = {
-      title: pick("title", item.title),
-      summary: pick("summary", item.summary),
-      caption: pick("caption", item.caption),
-      hashtags: pick("hashtags", item.hashtags),
-      style_meta: { ...meta, rewrites: { week, n: used + 1 } },
+      ...(best ?? {}),
+      // Clean text releases the "held back" flag; text that still breaks a rule keeps it.
+      style_meta: { ...meta, rewrites: { week, n: used + 1 }, claims_left: left.length ? left.join("; ").slice(0, 200) : null },
     };
-    if (item.type === "blog") patch["body"] = pick("body", item.body);
-    if (video) patch["video_script"] = pick("script", item.video_script);
 
     const { error: upError } = await supabaseAdmin.from("content_items").update(patch as never).eq("id", item.id);
     if (upError) throw new Error(upError.message);

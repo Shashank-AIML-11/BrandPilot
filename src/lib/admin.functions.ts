@@ -873,3 +873,77 @@ export const backfillRawPhotos = createServerFn({ method: "POST" })
     }
     return { copied, remaining: Math.max(0, todo.length - copied), alreadyStored: (rows ?? []).length - todo.length };
   });
+
+/** Visitors, time spent and plan purchases for the admin Traffic tab (admin only). */
+export const getSiteAnalytics = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ days: z.number().int().min(1).max(365) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as SupabaseClient;
+    const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
+    const ist = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+    const [visitsRes, subsRes, passRes] = await Promise.all([
+      db.from("site_visits").select("site, visitor_id, session_id, path, referrer, device, seconds, started_at").gte("started_at", since).order("started_at", { ascending: false }).limit(50000),
+      db.from("subscriptions").select("plan, price_cents, billing_period, status, created_at, payment_method").gte("created_at", since),
+      db.from("one_time_passes").select("amount_paise, status, paid_at").eq("status", "paid").gte("paid_at", since),
+    ]);
+
+    type V = { site: "landing" | "app"; visitor_id: string; session_id: string; path: string; referrer: string | null; device: string | null; seconds: number; started_at: string };
+    const visits = (visitsRes.data ?? []) as V[];
+
+    const summarise = (rows: V[]) => {
+      const visitors = new Set(rows.map((r) => r.visitor_id));
+      const sessions = new Map<string, number>();
+      for (const r of rows) sessions.set(r.session_id, (sessions.get(r.session_id) ?? 0) + r.seconds);
+      const total = [...sessions.values()].reduce((a, b) => a + b, 0);
+      return { visitors: visitors.size, pageViews: rows.length, sessions: sessions.size, avgSessionSeconds: sessions.size ? Math.round(total / sessions.size) : 0 };
+    };
+
+    const daily = new Map<string, { date: string; landing: Set<string>; app: Set<string> }>();
+    for (let i = data.days - 1; i >= 0; i--) {
+      const d = ist(new Date(Date.now() - i * 86_400_000).toISOString());
+      daily.set(d, { date: d, landing: new Set(), app: new Set() });
+    }
+    for (const v of visits) daily.get(ist(v.started_at))?.[v.site].add(v.visitor_id);
+
+    const count = <T extends string>(rows: V[], pick: (v: V) => T | null) => {
+      const m = new Map<string, number>();
+      for (const r of rows) {
+        const k = pick(r);
+        if (k) m.set(k, (m.get(k) ?? 0) + 1);
+      }
+      return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, views]) => ({ name, views }));
+    };
+
+    // Plan purchases: paid subscriptions (admin grants with price 0 are listed apart).
+    const subs = (subsRes.data ?? []) as Array<{ plan: string; price_cents: number | null; billing_period: string | null; status: string; created_at: string; payment_method: string | null }>;
+    const plans = new Map<string, { plan: string; period: string; purchases: number; revenueCents: number; active: number }>();
+    for (const s of subs) {
+      if (!s.price_cents || s.payment_method === "admin") continue;
+      const key = `${s.plan}|${s.billing_period ?? ""}`;
+      const row = plans.get(key) ?? { plan: s.plan, period: s.billing_period ?? "", purchases: 0, revenueCents: 0, active: 0 };
+      row.purchases += 1;
+      row.revenueCents += s.price_cents;
+      if (s.status === "active") row.active += 1;
+      plans.set(key, row);
+    }
+    const passes = (passRes.data ?? []) as Array<{ amount_paise: number }>;
+
+    return {
+      days: data.days,
+      truncated: visits.length >= 50000,
+      total: summarise(visits),
+      landing: summarise(visits.filter((v) => v.site === "landing")),
+      app: summarise(visits.filter((v) => v.site === "app")),
+      daily: [...daily.values()].map((d) => ({ date: d.date, landing: d.landing.size, app: d.app.size })),
+      topPages: { landing: count(visits.filter((v) => v.site === "landing"), (v) => v.path), app: count(visits.filter((v) => v.site === "app"), (v) => v.path) },
+      referrers: count(visits, (v) => v.referrer),
+      devices: count(visits, (v) => v.device),
+      plans: [...plans.values()].sort((a, b) => b.purchases - a.purchases),
+      oneTimePasses: { count: passes.length, revenuePaise: passes.reduce((a, p) => a + (p.amount_paise ?? 0), 0) },
+      firstVisitAt: visits.length ? visits[visits.length - 1]!.started_at : null,
+    };
+  });

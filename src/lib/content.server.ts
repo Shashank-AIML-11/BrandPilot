@@ -756,7 +756,7 @@ Rules:
 - summary: which product/service + value prop + who it's for.
 - hashtags: one space-separated string, 4-6 tags from the brand's keywords/niche/name.
 - caption: ready-to-post, platform-appropriate length and tone, in the brand's voice. Never put labels such as "CTA:", "Hook:" or "Body:" in the caption; write the call to action as a normal sentence.
-- script (video types): spoken narration, [HOOK]/[BODY]/[CTA] markers, full sentences (no bullet fragments), names the business + product. Reels/Shorts/TikTok: 15-45s. product_service_video: 60-90s.
+- script (video types): spoken narration, plain spoken sentences with no [HOOK]/[BODY]/[CTA] markers or labels, full sentences (no bullet fragments), names the business + product. Reels/Shorts/TikTok: 15-45s. product_service_video: 60-90s.
 - image_prompt: on-image text lines for single-image types (drawn from real brand products/propositions). The FIRST line is the poster headline: a specific, concrete benefit or fact taken from the brand information, 3-8 words. Never a label or teaser such as "A day in...", "3 wins", "Our story", "Behind the scenes", "Meet...". Never a number, percentage or duration that is not in the brand information. for video types, describes the thumbnail with a short (max 5 words) headline.
 - slides (carousel only): 3-6 objects, each with headline + one-line subtext + its own image_prompt, forming one argument (hook → proof → CTA).
 - time: 24h "HH:MM", spread through the working day.
@@ -784,6 +784,18 @@ export function stripCaptionLabels(value: string): string {
     .replace(/^[ \t]*\[(?:HOOK|BODY|CTA)\][ \t]*/gim, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Drops the [HOOK]/[BODY]/[CTA] markers from a video script and the bare word "CTA" from a summary. */
+export function stripScriptMarkers(value: string): string {
+  return value
+    .replace(/[ \t]*\[(?:HOOK|BODY|CTA)\][ \t]*/gi, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+export function stripCtaWord(value: string): string {
+  return value.replace(/\bCTA\b/g, "closing message");
 }
 
 function clean(value: unknown, fallback = ""): string {
@@ -937,12 +949,12 @@ export function rowsForDay(
         type,
         platforms,
         title: clean(piece.title, `${TYPE_LABEL[type]} ${i + 1}`),
-        summary: clean(piece.summary),
+        summary: stripCtaWord(clean(piece.summary)),
         body: type === "blog" ? clean(piece.body) : "",
         caption: stripCaptionLabels(clean(piece.caption)),
         hashtags: clean(piece.hashtags),
         image_prompt: clean(piece.image_prompt),
-        video_script: isVideoType(type) ? clean(piece.script) : "",
+        video_script: isVideoType(type) ? stripScriptMarkers(clean(piece.script)) : "",
         scheduled_time: timeFor(type, i, piece),
       });
     });

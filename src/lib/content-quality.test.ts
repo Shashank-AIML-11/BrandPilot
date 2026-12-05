@@ -373,3 +373,11 @@ describe("stripCaptionLabels", () => {
     expect(stripCaptionLabels("We love CTA buttons in design.")).toBe("We love CTA buttons in design.");
   });
 });
+
+describe("stripScriptMarkers", () => {
+  it("removes markers and the CTA word", async () => {
+    const { stripScriptMarkers, stripCtaWord } = await import("@/lib/content.server");
+    expect(stripScriptMarkers("[HOOK] Hi there. [BODY] Middle. [CTA] Visit us.")).toBe("Hi there.\nMiddle.\nVisit us.");
+    expect(stripCtaWord("pain point, solution, and CTA.")).toBe("pain point, solution, and closing message.");
+  });
+});

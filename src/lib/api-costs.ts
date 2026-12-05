@@ -2,7 +2,7 @@
  * Estimated cost of each paid call, in USD. Public list prices (checked Dec 2026); override any rate with an
  * env var if your plan differs. These are ESTIMATES: the provider's own dashboard is the real bill.
  */
-export type CostKind = "fal_image" | "fal_video" | "shotstack_render" | "heygen_render" | "llm_call" | "brand_scan" | "brand_read" | "pixabay_call" | "pexels_call" | "sarvam_tts";
+export type CostKind = "fal_image" | "fal_video" | "shotstack_render" | "heygen_render" | "llm_call" | "brand_scan" | "brand_read" | "pixabay_call" | "pexels_call" | "sarvam_tts" | "places_search";
 
 export const PROVIDER: Record<CostKind, string> = {
   fal_image: "fal (images)",
@@ -15,6 +15,7 @@ export const PROVIDER: Record<CostKind, string> = {
   pixabay_call: "Stock (free)",
   pexels_call: "Stock (free)",
   sarvam_tts: "Sarvam (voice)",
+  places_search: "Google Places (leads)",
 };
 
 function num(env: string, fallback: number): number {
@@ -44,6 +45,8 @@ export function costOf(kind: string, units?: number | null): number {
     case "heygen_render": return (u / 60) * heygenPerMinute();
     // units = characters spoken; Bulbul v3 is Rs 30 per 10,000 characters, about USD 0.35
     case "sarvam_tts": return (u / 10_000) * num("SARVAM_USD_PER_10K_CHARS", 0.35);
+    // units = search requests; Text Search with phone and website is about USD 0.035 each
+    case "places_search": return u * num("PLACES_USD_PER_SEARCH", 0.035);
     case "llm_call": return u * num("LLM_USD_PER_CALL", 0.004);
     case "brand_scan": return u * num("LLM_USD_PER_CALL", 0.004);
     case "brand_read": return u * num("LLM_USD_PER_CALL", 0.004);

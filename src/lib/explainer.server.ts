@@ -352,6 +352,32 @@ async function recentHooks(admin: Admin, input: ExplainerInput): Promise<string>
  * The brand brain's plan for this video (content pillar, hook style, scene recipe), read from the item.
  * Returns "" when there is none (older items, or the migration is not run yet), so nothing changes.
  */
+/**
+ * Learning loop: the titles of this brand's own best-scoring posts (editor score 8 or more), so the next reel
+ * aims at the level that already worked. Returns "" when there are none yet. Never throws.
+ */
+async function bestPast(admin: Admin, input: ExplainerInput): Promise<string> {
+  try {
+    if (!input.userId) return "";
+    let q = (admin as unknown as import("@supabase/supabase-js").SupabaseClient)
+      .from("content_items")
+      .select("title, style_meta")
+      .eq("user_id", input.userId)
+      .neq("id", input.item.id)
+      .order("created_at", { ascending: false })
+      .limit(60);
+    q = input.brandId ? q.eq("brand_id", input.brandId) : q.is("brand_id", null);
+    const { data } = await q;
+    const top = ((data ?? []) as Array<{ title: string | null; style_meta: { q?: { score?: number } } | null }>)
+      .filter((r) => (r.style_meta?.q?.score ?? 0) >= 8 && r.title)
+      .slice(0, 3)
+      .map((r) => `"${String(r.title).slice(0, 70)}"`);
+    return top.length ? `This brand's best posts so far were titled: ${top.join("; ")}. Match that level of specificity, never copy their words.\n` : "";
+  } catch {
+    return "";
+  }
+}
+
 async function styleDirection(admin: Admin, input: ExplainerInput): Promise<string> {
   try {
     const { data } = await (admin as unknown as import("@supabase/supabase-js").SupabaseClient)
@@ -442,7 +468,7 @@ export async function prepareScenes(
     : Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_BROLL"] ?? "3", 10) || 0);
   const budget = wordBudget();
   const recent = await recentHooks(admin, input);
-  const direction = await styleDirection(admin, input);
+  const direction = (await styleDirection(admin, input)) + (await bestPast(admin, input));
   const colors = { primary: cleanColor(input.colors?.primary, "#4f46e5"), accent: cleanColor(input.colors?.accent, "#f59e0b") };
 
   // The Growth Plan decided this piece's funnel stage and topic; the reel must be written for them.
@@ -458,7 +484,7 @@ export async function prepareScenes(
   try {
     const [{ chatJSON }, { brandContext }] = await Promise.all([import("@/lib/ai.server"), import("@/lib/content.server")]);
     const plan = explainerPlan(input);
-    const out = await chatJSON<{ scenes?: Record<string, unknown>[] }>(
+    const ask = (feedback: string) => chatJSON<{ scenes?: Record<string, unknown>[] }>(
       `You direct short vertical explainer videos that sell one specific brand, in the style of polished social-media motion graphics. Plain, human, specific. Never invent prices, numbers, awards, statistics, customers, testimonials or ratings that are not in the brand information. ${lang === "hi" ? "Spoken voice lines are in Hindi; all on-screen text is plain English." : "Write every word, spoken lines and on-screen text, in plain English only. Never mix in Hindi or any other language, not even one word."}`,
       `${brandContext(brand as never)}
 
@@ -490,9 +516,23 @@ For every scene return ALL of these fields (use "" or [] when a field is not use
 
 Use at most ${maxImages} picture layouts. Use between ${maxBroll > 0 ? 1 : 0} and ${maxBroll} "broll" (stock video) layouts: at least one scene must be "broll" when the brand can be shown through real life. Choose "broll" for scenes where real life, people at work, shops, customers or results make the brand's positioning message feel real, and give "img" as a concrete, filmable stock-footage search of 2 to 4 plain words that describe what the camera sees. It must contain at least one word that names THIS brand's own product, material or craft (brass, diya, pottery, saree, coffee, dental) plus what the camera sees, and show its own products, craft, customers or setting (for a brass handicraft store: "brass diya lamp", "artisan hands metalwork", "festival lamps lit"; for a cafe: "barista pouring coffee"; for a clinic: "doctor patient consultation"), never a generic office, family or lifestyle scene that has nothing to do with what the brand sells. Never use the headline, abstract ideas, landmarks, places or temples, a person's name or a brand. Do not add contact details that are not in the brand information.${softwareBrand ? `
 This brand is software, so its footage shows the PEOPLE it helps, never the product itself: a small-business owner at a laptop, a cafe or shop owner checking a phone, a team planning at a desk, a founder finishing work early and relaxing. For software, "img" is 2 to 4 plain words for that (for example "shop owner laptop", "cafe owner phone", "team planning desk"); the rule about naming the brand's own product does not apply. Use footage for the hook or problem scene and for the payoff scene, and use product, list and number layouts for the middle.` : ""}
-Return JSON: {"scenes":[...]}`,
+${feedback}Return JSON: {"scenes":[...]}`,
       SCENE_SCHEMA as unknown as Record<string, unknown>,
     );
+    // Gate: a script full of stock phrases gets one rewrite with the exact complaints; the better draft is kept.
+    let out = await ask("");
+    try {
+      const { genericScenes, brandWordsOf, gateFeedback } = await import("@/lib/reel-gate");
+      const bw = brandWordsOf(`${input.brandName} ${brandContext(brand as never)}`);
+      const first = genericScenes(out.scenes ?? [], bw);
+      if (first.length) {
+        console.log(`[explainer] generic script, retrying: ${first.map((f) => `${f.index + 1}:${f.why}`).join("; ")}`);
+        const again = await ask(gateFeedback(first, out.scenes ?? []));
+        if (genericScenes(again.scenes ?? [], bw).length < first.length) out = again;
+      }
+    } catch (error) {
+      console.error("[explainer] script gate skipped:", error);
+    }
     // Never keep a number the brand did not give us (the model sometimes invents statistics).
     const facts = brandContext(brand as never).replace(/[,\s]/g, "").toLowerCase();
     const numbersOk = (text: string) =>
@@ -784,12 +824,13 @@ export async function submitExplainerRender(input: ExplainerInput): Promise<stri
   // Natural Indian voice: one Sarvam file per scene, kept in storage. Any failure keeps the Shotstack voice.
   if (!input.voiceUrls && input.scenes && input.scenes.length >= 3) {
     const lang: "hi" | "en" = input.scenes[0]?.lang === "hi" ? "hi" : "en";
-    const { sarvamEnabled, sarvamSpeech, speakable } = await import("@/lib/sarvam-tts.server");
+    const { sarvamEnabled, sarvamSpeech, speakable, mp3Seconds } = await import("@/lib/sarvam-tts.server");
     if (sarvamEnabled(lang)) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const stamp = Date.now().toString(36);
         const urls: string[] = [];
+        const secs: Array<number | null> = [];
         let chars = 0;
         for (let i = 0; i < input.scenes.length; i += 1) {
           const line = input.scenes[i]!.voice;
@@ -801,9 +842,11 @@ export async function submitExplainerRender(input: ExplainerInput): Promise<stri
           const { data: signed } = await supabaseAdmin.storage.from("content-media").createSignedUrl(path, 6 * 3600);
           if (!signed?.signedUrl) throw new Error("no signed url");
           urls.push(signed.signedUrl);
+          secs.push(mp3Seconds(bytes));
           chars += speakable(line).length;
         }
-        input = { ...input, voiceUrls: urls };
+        // Each scene remembers how long its voice line really is, so captions and motion follow the voice.
+        input = { ...input, voiceUrls: urls, scenes: input.scenes.map((sc, i) => (secs[i] ? { ...sc, dur: secs[i]! } : sc)) };
         await recordSpend("sarvam_tts", { units: chars, meta: `reel ${lang}` });
       } catch (error) {
         console.error("[explainer] Sarvam voice failed, using the Shotstack voice", error);

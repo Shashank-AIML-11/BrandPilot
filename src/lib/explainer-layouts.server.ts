@@ -39,6 +39,8 @@ export interface SceneFields {
   btn?: string;
   /** Roman-script (Hinglish) version of a Hindi voice line: shown as the on-screen caption. */
   say?: string;
+  /** Real length of this scene's voice line in seconds (from the voice file); captions are timed to it. */
+  dur?: number;
 }
 
 export interface Theme {
@@ -410,7 +412,7 @@ export function layoutCatalogue(): string {
 const STOP = new Set("the and for with that this from your you are our not but have has will can get all any more most into over about than then them they their what when where which while also just only very like make made".split(" "));
 
 /** Highlights up to two key words of the spoken line, taken from the scene headline. */
-function captionHtml(voice: string, title: string) {
+function captionHtml(voice: string, title: string, dur?: number) {
   const keys = new Set(
     title
       .toLowerCase()
@@ -421,7 +423,10 @@ function captionHtml(voice: string, title: string) {
   let used = 0;
   const words = voice.split(/\s+/).filter(Boolean);
   // words appear one after another across the estimated speaking time (about 2.4 words a second)
-  const step = Math.min(0.42, Math.max(0.18, ((words.length / 2.4) * 0.9) / Math.max(1, words.length)));
+  // With the real voice length, the words are spread across it (the last word lands just before the line ends).
+  const step = dur && dur > 0.6
+    ? Math.min(0.7, Math.max(0.12, (dur * 0.88 - 0.25) / Math.max(1, words.length)))
+    : Math.min(0.42, Math.max(0.18, ((words.length / 2.4) * 0.9) / Math.max(1, words.length)));
   return words
     .map((w, i) => {
       const bare = w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -457,7 +462,7 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
   const html = `<div class="f" style="background:${bg}"><div class="blob b1"></div><div class="blob b2"></div><div class="prog">${prog}</div><div class="top"${topPhoto ? ' style="color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)"' : ""}>${T.hasLogo ? "" : esc(T.brand)}</div>${layout.html(fields, T)}${(() => {
     // Captions: the spoken line, word by word. Hindi voice-overs are captioned with their Roman-script (Hinglish) line.
     const capText = /[\u0900-\u097F]/.test(s.voice) ? (s.say ?? "") : s.voice;
-    return capText ? `<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(capText, `${fields.title} ${fields.sub}`)}</div>` : "";
+    return capText ? `<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(capText, `${fields.title} ${fields.sub}`, s.dur)}</div>` : "";
   })()}</div>`; // no burned-in captions on Hindi voice-overs
   return {
     layout,

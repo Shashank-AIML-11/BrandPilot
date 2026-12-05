@@ -68,3 +68,27 @@ export async function sarvamSpeech(text: string, lang: "hi" | "en"): Promise<Uin
   }
   return null;
 }
+
+/**
+ * Length of an mp3 in seconds, read from its first frame header (constant bit rate, which Sarvam returns).
+ * Returns null when the bytes are not a readable mp3; callers then keep their own estimate.
+ */
+export function mp3Seconds(bytes: Uint8Array): number | null {
+  let i = 0;
+  if (bytes.length > 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    i = 10 + (((bytes[6]! & 0x7f) << 21) | ((bytes[7]! & 0x7f) << 14) | ((bytes[8]! & 0x7f) << 7) | (bytes[9]! & 0x7f));
+  }
+  for (; i + 4 < bytes.length && i < 200_000; i += 1) {
+    if (bytes[i] !== 0xff || (bytes[i + 1]! & 0xe0) !== 0xe0) continue;
+    const ver = (bytes[i + 1]! >> 3) & 3; // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
+    const layer = (bytes[i + 1]! >> 1) & 3; // 1 = layer III
+    const br = bytes[i + 2]! >> 4;
+    if (ver === 1 || layer !== 1 || br === 0 || br === 15) continue;
+    const t1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    const t2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+    const kbps = (ver === 3 ? t1 : t2)[br]!;
+    const secs = ((bytes.length - i) * 8) / (kbps * 1000);
+    return secs > 0.2 && secs < 120 ? Math.round(secs * 100) / 100 : null;
+  }
+  return null;
+}

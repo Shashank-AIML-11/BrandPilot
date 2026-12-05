@@ -110,6 +110,9 @@ export function posterCopyFor(
       .replace(/[#*_"]/g, "")
       .trim()
       .replace(/^(?:point|pt|headline|cta|call to action|myth|fact)\s*\d*\s*[:.\-–)]\s*/i, "")
+      // labels copied without any punctuation: "POINT 1 Update Your Profile", "CTA Start Growing Today"
+      .replace(/^(?:(?:point|pt)\s*\d+|cta|call to action|headline)\s+(?=\S)/i, "")
+      .replace(/\bCTA\b\s*/g, "")
       .trim()
       .split(/\s+/)
       .slice(0, words)
@@ -121,7 +124,7 @@ export function posterCopyFor(
   // The writer sometimes separates the parts with a single "|" instead of "||".
   // It also puts the labels inline ("HEADLINE: Create Content Easily| POINT 1: 44 types monthly | POINT 2: ..."),
   // so a label that starts a part is a separator too.
-  const labelled = rawCopy.replace(/\s*\|?\s*\b(?:point|pt|feature|benefit)\s*\d\s*[:.\-–)]\s*/gi, " || ").replace(/\s*\|?\s*\b(?:cta|call to action)\s*[:.\-–)]\s*/gi, " || ");
+  const labelled = rawCopy.replace(/\s*\|?\s*\b(?:point|pt|feature|benefit)\s*\d\s*[:.\-–)]\s*/gi, " || ").replace(/\s*\|?\s*\b(?:cta|call to action)\s*[:.\-–)]\s*/gi, " || ").replace(/\s*\|\s*\b(?:point|pt)\s*\d+\s+/gi, " || ").replace(/\s*\|\s*\b(?:cta|call to action)\s+/gi, " || ");
   const parts = (labelled.includes("||") ? labelled.split("||") : labelled.split(/\s\|\s|\|/)).map((p) => p.trim().replace(/[|]+$/g, "").trim()).filter(Boolean);
   const pointsOf = (list: string[]) => list.map((f) => clip(f, 6)).filter(Boolean);
   const candidate = parts.length >= 3 ? pointsOf(parts.slice(1, parts.length >= 5 ? -1 : undefined).slice(0, 3)) : [];

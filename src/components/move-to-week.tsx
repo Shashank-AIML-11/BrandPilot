@@ -25,12 +25,15 @@ export function MoveToWeekDialog({
   count,
   busy,
   onMove,
+  mode = "move",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   count: number;
   busy: boolean;
   onMove: (weekStarts: string[]) => void;
+  /** "copy" leaves the ticked cards where they are and adds a copy of each in every ticked week. */
+  mode?: "move" | "copy";
 }) {
   const options = useMemo(weekOptions, [open]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -52,9 +55,11 @@ export function MoveToWeekDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Move to other weeks</DialogTitle>
+          <DialogTitle>{mode === "copy" ? "Copy to other weeks" : "Move to other weeks"}</DialogTitle>
           <DialogDescription>
-            {count} selected card{count === 1 ? "" : "s"} go to the earliest week you tick, on the same weekday. Tick more weeks to also place a copy in each of them.
+            {mode === "copy"
+              ? `${count} selected card${count === 1 ? "" : "s"} stay where they are. A copy of each is placed in every week you tick, on the same weekday, in the same tab (a posted card's copy goes to Reviewed - ready to Post).`
+              : `${count} selected card${count === 1 ? "" : "s"} go to the earliest week you tick, on the same weekday. Tick more weeks to also place a copy in each of them.`}
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-border p-2">
@@ -72,7 +77,9 @@ export function MoveToWeekDialog({
             Cancel
           </Button>
           <Button onClick={() => onMove(chosen)} disabled={chosen.length === 0 || busy}>
-            {busy ? "Moving…" : chosen.length > 1 ? `Move (${chosen.length} weeks)` : "Move"}
+            {mode === "copy"
+              ? busy ? "Copying…" : chosen.length > 1 ? `Copy (${chosen.length} weeks)` : "Copy"
+              : busy ? "Moving…" : chosen.length > 1 ? `Move (${chosen.length} weeks)` : "Move"}
           </Button>
         </DialogFooter>
       </DialogContent>

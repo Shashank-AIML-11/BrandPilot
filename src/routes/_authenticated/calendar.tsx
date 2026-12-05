@@ -29,6 +29,7 @@ import {
   ImageOff,
   CheckCircle2,
   CalendarDays,
+  Copy,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -220,6 +221,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const { ask: askPost, dialog: postDialog } = usePostConfirm();
   const { ask: askTiming, dialog: timingDialog } = usePostTiming();
   const [moveOpen, setMoveOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
   const [moving, setMoving] = useState(false);
   const publishItem = useServerFn(publishContentItem);
   const recordConsent = useServerFn(recordPostWithoutReviewConsent);
@@ -787,6 +789,63 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ["content"] });
     }
 
+    /**
+     * Copy the ticked cards (with their repeats) into each chosen week, on the same weekday. The originals stay
+     * where they are. A copy keeps its text, picture, video and review state, so it lands in the same tab; a
+     * posted card's copy is a fresh, unposted card (it goes to Reviewed - ready to Post).
+     */
+    async function copySelected(weekStarts: string[]) {
+      const weeks = [...weekStarts].sort();
+      if (weeks.length === 0) return;
+      const chosen = items.filter((i) => selectedIds.has(i.id) && !isFailedItem(i));
+      if (chosen.length === 0) {
+        toast.info("Nothing to copy.");
+        setCopyOpen(false);
+        return;
+      }
+      const groups: Array<{ root: ContentItem; members: ContentItem[] }> = [];
+      const seen = new Set<string>();
+      for (const item of chosen) {
+        if (seen.has(item.id)) continue;
+        const members = [item, ...items.filter((r) => r.repeat_of === item.id && !seen.has(r.id))];
+        for (const m of members) seen.add(m.id);
+        groups.push({ root: item, members });
+      }
+      const NOT_COPIED = ["id", "created_at", "updated_at", "posted_at", "impressions", "clicks", "engagements", "metrics_updated_at", "published_channels", "publish_attempts", "video_job_id"];
+      setMoving(true);
+      let copied = 0;
+      for (const week of weeks) {
+        const rows: Array<Record<string, unknown>> = [];
+        for (const g of groups) {
+          const weekday = (parseISO(g.root.scheduled_date).getDay() + 6) % 7;
+          const shift = differenceInCalendarDays(addDays(parseISO(week), weekday), parseISO(g.root.scheduled_date));
+          const newId = new Map<string, string>(g.members.map((m) => [m.id, crypto.randomUUID()]));
+          for (const m of g.members) {
+            const row: Record<string, unknown> = { ...(m as unknown as Record<string, unknown>) };
+            for (const k of NOT_COPIED) delete row[k];
+            const { manual_post_at: _drop, ...meta } = (m.style_meta ?? {}) as Record<string, unknown>;
+            void _drop;
+            row["id"] = newId.get(m.id);
+            row["scheduled_date"] = format(addDays(parseISO(m.scheduled_date), shift), "yyyy-MM-dd");
+            row["style_meta"] = meta;
+            row["status"] = "scheduled";
+            row["calendar_hidden"] = false;
+            row["repeat_of"] = m.repeat_of ? (newId.get(m.repeat_of) ?? null) : null;
+            rows.push(row);
+          }
+        }
+        if (rows.length === 0) continue;
+        const { error } = await supabase.from("content_items").insert(rows as never);
+        if (error) toast.error(`Copy to week of ${format(parseISO(week), "d MMM")}: ${error.message}`);
+        else copied += rows.length;
+      }
+      setMoving(false);
+      setCopyOpen(false);
+      setSelectedIds(new Set());
+      if (copied) toast.success(`Copied ${copied} card${copied === 1 ? "" : "s"} to ${weeks.length} week${weeks.length === 1 ? "" : "s"}. The originals stay where they are.`);
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
     async function postSelected() {
       const queue = selectedItems;
       if (queue.length === 0) return;
@@ -1308,6 +1367,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
               <CalendarDays className="mr-2 h-4 w-4" />
               Move to
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setCopyOpen(true)} disabled={selectedIds.size === 0 || postProgress !== null}>
+              <Copy className="mr-2 h-4 w-4" />
+              Copy to
+            </Button>
             <Button size="sm" onClick={() => void postSelected()} disabled={selectedItems.length === 0 || postProgress !== null}>
               {postProgress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               {postProgress ? `Posting ${postProgress.done}/${postProgress.total}…` : selectedItems.length ? `${reviewTab === "posted" ? "Post again" : "Post now"} (${selectedItems.length})` : reviewTab === "posted" ? "Post again" : "Post now"}
@@ -1619,6 +1682,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       {postDialog}
       {timingDialog}
       <MoveToWeekDialog open={moveOpen} onOpenChange={setMoveOpen} count={selectedIds.size} busy={moving} onMove={(w) => void moveSelected(w)} />
+      <MoveToWeekDialog mode="copy" open={copyOpen} onOpenChange={setCopyOpen} count={selectedIds.size} busy={moving} onMove={(w) => void copySelected(w)} />
       <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <AlertDialogContent>
           <AlertDialogHeader>

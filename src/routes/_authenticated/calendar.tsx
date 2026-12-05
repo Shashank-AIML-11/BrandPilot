@@ -30,6 +30,7 @@ import {
   CheckCircle2,
   CalendarDays,
   Copy,
+  Trash2,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -224,6 +225,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const [moveOpen, setMoveOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [roboDone, setRoboDone] = useState(false);
+  const [dropDay, setDropDay] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const publishItem = useServerFn(publishContentItem);
   const recordConsent = useServerFn(recordPostWithoutReviewConsent);
@@ -848,6 +850,54 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ["content"] });
     }
 
+    /** Remove the ticked cards from the calendar. They are hidden, not deleted: they stay in the Content Library. */
+    async function removeSelected() {
+      const chosen = selectedItems;
+      if (chosen.length === 0) return;
+      const yes = await askPost(
+        "Remove from Calendar",
+        `${chosen.length} selected card${chosen.length === 1 ? "" : "s"} will be removed from the calendar and will not post. ${chosen.length === 1 ? "It stays" : "They stay"} in the Content Library.`,
+        { cancel: "Cancel", confirm: "Remove" },
+      );
+      if (!yes) return;
+      const { error } = await supabase
+        .from("content_items")
+        .update({ calendar_hidden: true, enabled: false, autopost: false } as never)
+        .in("id", chosen.map((c) => c.id));
+      if (error) {
+        toast.error(`Could not remove: ${error.message}`);
+        return;
+      }
+      setSelectedIds(new Set());
+      setDetail(null);
+      toast.success(`Removed ${chosen.length} card${chosen.length === 1 ? "" : "s"} from the calendar. ${chosen.length === 1 ? "It is" : "They are"} still in the Content Library.`);
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
+    /** Dragging a card onto another day of this week leaves the card where it is and creates a copy on that day. */
+    async function dropCopy(itemId: string, dateKey: string) {
+      const item = items.find((i) => i.id === itemId);
+      if (!item || item.scheduled_date === dateKey) return;
+      const NOT_COPIED = ["id", "created_at", "updated_at", "posted_at", "impressions", "clicks", "engagements", "metrics_updated_at", "published_channels", "publish_attempts", "video_job_id"];
+      const row: Record<string, unknown> = { ...(item as unknown as Record<string, unknown>) };
+      for (const k of NOT_COPIED) delete row[k];
+      const { manual_post_at: _drop, ...meta } = (item.style_meta ?? {}) as Record<string, unknown>;
+      void _drop;
+      row["id"] = crypto.randomUUID();
+      row["scheduled_date"] = dateKey;
+      row["style_meta"] = meta;
+      row["status"] = "scheduled";
+      row["calendar_hidden"] = false;
+      row["repeat_of"] = null;
+      const { error } = await supabase.from("content_items").insert(row as never);
+      if (error) {
+        toast.error(`Could not copy the card: ${error.message}`);
+        return;
+      }
+      toast.success(`Copied to ${format(parseISO(dateKey), "EEEE d MMM")}${item.status === "posted" ? " (in Reviewed - Ready to Post)" : ""}. The original stays on its day.`);
+      await queryClient.invalidateQueries({ queryKey: ["content"] });
+    }
+
     async function postSelected() {
       const queue = selectedItems;
       if (queue.length === 0) return;
@@ -1369,6 +1419,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
                 ? "Clear selection"
                 : "Select all"}
             </Button>
+            <Button size="sm" variant="outline" onClick={() => void removeSelected()} disabled={selectedIds.size === 0 || postProgress !== null}>
+              <Trash2 className="mr-2 h-4 w-4" />
+              Remove from Calendar
+            </Button>
             <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)} disabled={selectedIds.size === 0 || postProgress !== null}>
               <CalendarDays className="mr-2 h-4 w-4" />
               Move to
@@ -1428,7 +1482,13 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
               const key = format(day, "yyyy-MM-dd");
               const list = (byDate.get(key) ?? []).filter((i) => tabOf(i) === reviewTab);
               return (
-                <div key={key} className="min-h-[8rem] min-w-0 border-b border-r border-border p-1.5">
+                <div
+                  key={key}
+                  className={`min-h-[8rem] min-w-0 border-b border-r border-border p-1.5 transition-colors ${dropDay === key ? "bg-primary/10 ring-1 ring-inset ring-primary" : ""}`}
+                  onDragOver={(e) => { if (e.dataTransfer.types.includes("text/x-loviza-card")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (dropDay !== key) setDropDay(key); } }}
+                  onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropDay((d) => (d === key ? null : d)); }}
+                  onDrop={(e) => { const id = e.dataTransfer.getData("text/x-loviza-card"); setDropDay(null); if (id) { e.preventDefault(); void dropCopy(id, key); } }}
+                >
                   <div className="space-y-1.5">
                     {list.length === 0 && (
                       <p className="pt-6 text-center text-[11px] text-muted-foreground">
@@ -1443,7 +1503,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
                       return (
                         <div
                           key={item.id}
-                          className={`relative overflow-hidden rounded-lg border transition-colors hover:border-primary/50 ${
+                          draggable={!rendering}
+                          onDragStart={(e) => { e.dataTransfer.setData("text/x-loviza-card", item.id); e.dataTransfer.effectAllowed = "copy"; }}
+                          onDragEnd={() => setDropDay(null)}
+                          className={`relative overflow-hidden rounded-lg border transition-colors hover:border-primary/50 ${rendering ? "" : "cursor-grab active:cursor-grabbing"} ${
                             isSelected ? "border-primary ring-1 ring-primary" : "border-border"
                           }`}
                         >

@@ -13,7 +13,7 @@
  * If the database cannot be read, the call is allowed (and the problem logged) so a missing table
  * never stops content generation.
  */
-export type SpendKind = "fal_image" | "fal_video" | "shotstack_render" | "pixabay_call" | "pexels_call" | "brand_scan" | "brand_read" | "heygen_render" | "llm_call";
+export type SpendKind = "fal_image" | "fal_video" | "shotstack_render" | "pixabay_call" | "pexels_call" | "brand_scan" | "brand_read" | "heygen_render" | "llm_call" | "sarvam_tts";
 
 /** Who the current work is for, so each paid call is charged to a brand. Set once per job; follows the async chain. */
 type SpendCtx = { brandId: string | null; userId: string | null };
@@ -37,6 +37,7 @@ const RULES: Record<SpendKind, { env: string; fallback: number; label: string }>
   pixabay_call: { env: "PIXABAY_DAILY_CALL_CAP", fallback: 80, label: "stock search" },
   pexels_call: { env: "PEXELS_DAILY_CALL_CAP", fallback: 150, label: "stock search" },
   heygen_render: { env: "HEYGEN_DAILY_RENDER_CAP", fallback: 3, label: "presenter video" },
+  sarvam_tts: { env: "SARVAM_DAILY_CHAR_CAP", fallback: 10_000_000, label: "voice-over" },
   // Brand Profile website scans, and Brand Brain reads of documents and photos (AI text calls).
   brand_scan: { env: "BRAND_SCAN_DAILY_CAP", fallback: 200, label: "website scan" },
   brand_read: { env: "BRAND_READ_DAILY_CAP", fallback: 600, label: "document or photo reading call" },

@@ -390,3 +390,20 @@ describe("poster copy labels without punctuation", () => {
     expect(c.cta).toBe("Start Growing Today");
   });
 });
+
+describe("sarvam voice helpers", () => {
+  it("cleans text for speech and respects the provider switch", async () => {
+    const { speakable, sarvamEnabled } = await import("@/lib/sarvam-tts.server");
+    expect(speakable("**Namaste** 👋  dosto #1")).toBe("Namaste dosto 1");
+    const old = { ...process.env };
+    delete process.env["SARVAM_API_KEY"];
+    expect(sarvamEnabled("hi")).toBe(false);
+    process.env["SARVAM_API_KEY"] = "k";
+    delete process.env["VOICE_PROVIDER"];
+    expect(sarvamEnabled("hi")).toBe(true);
+    expect(sarvamEnabled("en")).toBe(false);
+    process.env["VOICE_PROVIDER"] = "shotstack";
+    expect(sarvamEnabled("hi")).toBe(false);
+    process.env = old;
+  });
+});

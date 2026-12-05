@@ -67,6 +67,8 @@ export interface ExplainerInput {
   voiceStyle?: string | null;
   /** Background track chosen for this video (set by submitExplainerRender). */
   musicUrl?: string | null;
+  /** One ready-made voice file per scene (Sarvam). When present it replaces the Shotstack voice. */
+  voiceUrls?: string[] | null;
 }
 
 let musicCache: { at: number; urls: string[] } | null = null;
@@ -737,7 +739,9 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   if (synced) {
     tracks.push({
       clips: scenes.map((sc, i) => ({
-        asset: { type: "audio", prompt: sc.voice, model: spec.model, options: { ...(spec.voice ? { voice: spec.voice } : {}), ...(spec.language ? { language: spec.language } : {}) } },
+        asset: input.voiceUrls && input.voiceUrls[i]
+          ? { type: "audio", src: input.voiceUrls[i] }
+          : { type: "audio", prompt: sc.voice, model: spec.model, options: { ...(spec.voice ? { voice: spec.voice } : {}), ...(spec.language ? { language: spec.language } : {}) } },
         start: "auto",
         length: "auto",
         alias: `v${i}`,
@@ -777,6 +781,35 @@ export async function submitExplainerRender(input: ExplainerInput): Promise<stri
   }
   const { spendGuard, recordSpend } = await import("@/lib/spend-guard.server");
   await spendGuard("shotstack_render"); // refuses (at no cost) once today's limit is reached
+  // Natural Indian voice: one Sarvam file per scene, kept in storage. Any failure keeps the Shotstack voice.
+  if (!input.voiceUrls && input.scenes && input.scenes.length >= 3) {
+    const lang: "hi" | "en" = input.scenes[0]?.lang === "hi" ? "hi" : "en";
+    const { sarvamEnabled, sarvamSpeech, speakable } = await import("@/lib/sarvam-tts.server");
+    if (sarvamEnabled(lang)) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const stamp = Date.now().toString(36);
+        const urls: string[] = [];
+        let chars = 0;
+        for (let i = 0; i < input.scenes.length; i += 1) {
+          const line = input.scenes[i]!.voice;
+          const bytes = await sarvamSpeech(line, lang);
+          if (!bytes) throw new Error("no audio for a scene");
+          const path = `voice/${input.item.id}/${stamp}-${i}.mp3`;
+          const { error } = await supabaseAdmin.storage.from("content-media").upload(path, bytes, { contentType: "audio/mpeg", upsert: true });
+          if (error) throw new Error(error.message);
+          const { data: signed } = await supabaseAdmin.storage.from("content-media").createSignedUrl(path, 6 * 3600);
+          if (!signed?.signedUrl) throw new Error("no signed url");
+          urls.push(signed.signedUrl);
+          chars += speakable(line).length;
+        }
+        input = { ...input, voiceUrls: urls };
+        await recordSpend("sarvam_tts", { units: chars, meta: `reel ${lang}` });
+      } catch (error) {
+        console.error("[explainer] Sarvam voice failed, using the Shotstack voice", error);
+      }
+    }
+  }
   if (input.musicUrl === undefined) input = { ...input, musicUrl: await pickMusic(`${input.item.id}:${new Date().toISOString().slice(0, 10)}`) };
   const send = (embedFont: boolean) => {
     const body = JSON.stringify(buildTimeline(input, embedFont));

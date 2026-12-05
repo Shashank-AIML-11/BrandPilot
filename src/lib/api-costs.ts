@@ -2,7 +2,7 @@
  * Estimated cost of each paid call, in USD. Public list prices (checked Dec 2026); override any rate with an
  * env var if your plan differs. These are ESTIMATES: the provider's own dashboard is the real bill.
  */
-export type CostKind = "fal_image" | "fal_video" | "shotstack_render" | "heygen_render" | "llm_call" | "brand_scan" | "brand_read" | "pixabay_call" | "pexels_call";
+export type CostKind = "fal_image" | "fal_video" | "shotstack_render" | "heygen_render" | "llm_call" | "brand_scan" | "brand_read" | "pixabay_call" | "pexels_call" | "sarvam_tts";
 
 export const PROVIDER: Record<CostKind, string> = {
   fal_image: "fal (images)",
@@ -14,6 +14,7 @@ export const PROVIDER: Record<CostKind, string> = {
   brand_read: "Text AI",
   pixabay_call: "Stock (free)",
   pexels_call: "Stock (free)",
+  sarvam_tts: "Sarvam (voice)",
 };
 
 function num(env: string, fallback: number): number {
@@ -41,6 +42,8 @@ export function costOf(kind: string, units?: number | null): number {
     case "fal_video": return u * num("FAL_USD_PER_VIDEO_SEC", /veo3\.1\/lite/.test(process.env["FAL_VIDEO_MODEL"] ?? "") ? 0.03 : 0.06);
     case "shotstack_render": return (u / 60) * num("SHOTSTACK_USD_PER_MIN", 0.2) + num("TTS_USD_PER_RENDER", 0.015);
     case "heygen_render": return (u / 60) * heygenPerMinute();
+    // units = characters spoken; Bulbul v3 is Rs 30 per 10,000 characters, about USD 0.35
+    case "sarvam_tts": return (u / 10_000) * num("SARVAM_USD_PER_10K_CHARS", 0.35);
     case "llm_call": return u * num("LLM_USD_PER_CALL", 0.004);
     case "brand_scan": return u * num("LLM_USD_PER_CALL", 0.004);
     case "brand_read": return u * num("LLM_USD_PER_CALL", 0.004);

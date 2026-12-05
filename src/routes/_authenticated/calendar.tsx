@@ -45,6 +45,7 @@ import { usePostTiming } from "@/components/schedule-posts";
 import { recordPostWithoutReviewConsent } from "@/lib/post-consent.functions";
 import { POST_WITHOUT_REVIEW_TEXT } from "@/lib/post-consent";
 import { MoveToWeekDialog } from "@/components/move-to-week";
+import { RoboNudge } from "@/components/robo-nudge";
 import { CampaignDialog } from "@/components/campaign-dialog";
 import { NOT_CAMPAIGN, isCampaignPlan } from "@/lib/campaign";
 
@@ -222,6 +223,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
   const { ask: askTiming, dialog: timingDialog } = usePostTiming();
   const [moveOpen, setMoveOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [roboDone, setRoboDone] = useState(false);
   const [moving, setMoving] = useState(false);
   const publishItem = useServerFn(publishContentItem);
   const recordConsent = useServerFn(recordPostWithoutReviewConsent);
@@ -1328,16 +1330,20 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
               ? [{ id: "generated" as ReviewTab, label: "Generated - Ready to Autopost" }]
               : REVIEW_TABS
             ).map((t) => (
-              <Button
-                key={t.id}
-                type="button"
-                size="sm"
-                variant={reviewTab === t.id ? "default" : "outline"}
-                className="rounded-full"
-                onClick={() => setReviewTab(t.id)}
-              >
-                {t.label} ({reviewCounts[t.id]})
-              </Button>
+              <span key={t.id} className="relative">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={reviewTab === t.id ? "default" : "outline"}
+                  className="rounded-full"
+                  onClick={() => { setReviewTab(t.id); if (t.id === "reviewed") setRoboDone(true); }}
+                >
+                  {t.label} ({reviewCounts[t.id]})
+                </Button>
+                {t.id === "reviewed" && !autopostOn && (
+                  <RoboNudge count={reviewCounts.reviewed} active={reviewTab !== "reviewed" && !roboDone} onDismiss={() => setRoboDone(true)} />
+                )}
+              </span>
             ))}
           </div>
           {(((reviewTab === "reviewed" || reviewTab === "posted") && !autopostOn) || isRoot) && (

@@ -12,3 +12,7 @@ set caption = btrim(regexp_replace(caption, '(^|\n)[ \t]*(\*\*|__)?\[?(CTA|Call 
     body = btrim(regexp_replace(body, '(^|\n)[ \t]*(\*\*|__)?\[?(CTA|Call to action)\]?(\*\*|__)?[ \t]*[:\-–—][ \t]*(\*\*|__)?', '\1', 'gi'), E' \n')
 where caption ~* '(^|\n)[ \t]*(\*\*|__)?\[?(CTA|Call to action)\]?(\*\*|__)?[ \t]*[:\-–—]'
    or body ~* '(^|\n)[ \t]*(\*\*|__)?\[?(CTA|Call to action)\]?(\*\*|__)?[ \t]*[:\-–—]';
+
+update public.content_items
+set video_script = btrim(regexp_replace(video_script, '(^|\n)[ \t]*(\*\*|__)?(CTA|Call to action)(\*\*|__)?[ \t]*[:\-–—][ \t]*(\*\*|__)?', '\1', 'gi'), E' \n')
+where video_script ~* '(^|\n)[ \t]*(\*\*|__)?(CTA|Call to action)(\*\*|__)?[ \t]*[:\-–—]';

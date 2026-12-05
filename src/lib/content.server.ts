@@ -788,7 +788,7 @@ export function stripCaptionLabels(value: string): string {
 
 /** Drops the [HOOK]/[BODY]/[CTA] markers from a video script and the bare word "CTA" from a summary. */
 export function stripScriptMarkers(value: string): string {
-  return value
+  return stripCaptionLabels(value)
     .replace(/[ \t]*\[(?:HOOK|BODY|CTA)\][ \t]*/gi, "\n")
     .replace(/\n{2,}/g, "\n")
     .trim();

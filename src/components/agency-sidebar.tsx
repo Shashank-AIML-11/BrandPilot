@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   BarChart3,
-  Gauge,
   Building2,
   CalendarDays,
   Check,
@@ -29,8 +28,7 @@ const WORKSPACE = [
   { to: "/brand-profile", label: "Brand Profile", icon: Building2 },
   { to: "/calendar", label: "Content Calendar", icon: CalendarDays },
   { to: "/content-library", label: "Content Library", icon: LibraryBig },
-  { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/brand-strength", label: "Brand Strength", icon: Gauge },
+  { to: "/analytics", label: "Brand Analytics", icon: BarChart3 },
   { to: "/brand-management", label: "Brand Management", icon: Layers },
 ] as const;
 

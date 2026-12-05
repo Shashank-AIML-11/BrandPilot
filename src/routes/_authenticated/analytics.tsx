@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/components/app-shell";
+import { BrandStrengthSection } from "@/components/brand-strength-section";
 import { agencyPlanFor, resolveActiveBrand, useAgencyBrands, useStoredBrandId } from "@/lib/agency";
 
 /**
@@ -13,7 +14,7 @@ import { agencyPlanFor, resolveActiveBrand, useAgencyBrands, useStoredBrandId } 
  */
 
 export const Route = createFileRoute("/_authenticated/analytics")({
-  head: () => ({ meta: [{ title: "Analytics — LOVIZA" }] }),
+  head: () => ({ meta: [{ title: "Brand Analytics — LOVIZA" }] }),
   component: Analytics,
 });
 
@@ -301,8 +302,10 @@ function Analytics() {
 
   return (
     <div className="w-full space-y-8">
+      <BrandStrengthSection />
+
       <div>
-        <h1 className="text-2xl font-bold">Content Intelligence</h1>
+        <h2 className="text-2xl font-bold">Content Intelligence</h2>
       </div>
 
       <div className="surface flex flex-wrap items-end gap-4 p-4">

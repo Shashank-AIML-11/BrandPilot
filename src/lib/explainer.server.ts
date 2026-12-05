@@ -143,6 +143,7 @@ const SCENE_SCHEMA = {
         properties: {
           layout: str,
           voice: str,
+          say: str,
           title: str,
           sub: str,
           items: {
@@ -157,7 +158,7 @@ const SCENE_SCHEMA = {
           b: { type: "array", items: str },
           img: str,
         },
-        required: ["layout", "voice", "title", "sub", "items", "stats", "a", "b", "img"],
+        required: ["layout", "voice", "say", "title", "sub", "items", "stats", "a", "b", "img"],
         additionalProperties: false,
       },
     },
@@ -186,6 +187,11 @@ const REEL_PLAYBOOK = `REEL PLAYBOOK (follow it, it is what makes a reel worth w
 - Talk like a person: contractions, short sentences, plain words. Never use internal feature names, underscores or jargon.
 - Highlight ONE key word per headline, and make the on-screen words the same as the spoken words.
 - End with one clear action, such as sending a message or visiting the site. Do not promise a free trial, price, or number that is not in the brand information.
+- SPECIFIC BEATS GENERIC. Every scene must say something only THIS brand could say: name a real product, a real customer situation, a real step or a real number from the brand information. A line that fits any company ("Stop wasting time on manual tasks", "Simple marketing solutions", "Watch your brand grow", "Marketing should be simple and effective") is not allowed.
+- Make the viewer see themselves: open with a situation they know ("Customer ka message raat 11 baje aaya, aur reply subah gaya?"), name what it costs them, then show the fix in 2 or 3 concrete steps, then one payoff and one action.
+- One idea per scene. If a scene needs two sentences to explain, split it into two scenes.
+- Hook formulas that work: a costly mistake ("Yeh galti 90% owners karte hain" only if the figure is in the brand information, otherwise "Yeh galti owners roz karte hain"), a number from the brand information, a before and after, or a question the viewer answers in their head.
+- Closing action is a single clear ask (Comment a word, send a WhatsApp message, visit the site), said in a warm, confident voice.
 `;
 
 const wordBudget = () => Math.floor(maxSeconds() * 2.2);
@@ -273,7 +279,7 @@ function normaliseScene(raw: Record<string, unknown>, lang: SpokenLang = "en"): 
     a: strList(raw["a"]).map(clean).filter(Boolean),
     b: strList(raw["b"]).map(clean).filter(Boolean),
     img: clean(raw["img"]),
-    ...(lang === "hi" ? { lang } : {}),
+    ...(lang === "hi" ? { lang, say: clean(raw["say"]).replace(/\*+/g, "").replace(/[^\u0000-\u024F\u2010-\u2027\u20B9]/g, "").replace(/\s{2,}/g, " ").trim() } : {}),
   };
 }
 
@@ -472,6 +478,7 @@ ${layoutCatalogue()}
 For every scene return ALL of these fields (use "" or [] when a field is not used by the chosen layout):
 - "layout": one of the layout ids above
 - "voice": what the voice says, ONE complete spoken sentence, max 13 words, conversational
+- "say": ${lang === "hi" ? "the same sentence in Roman-script Hinglish (see the Hindi rules above)" : '"" (leave empty)'}
 - "title": the on-screen headline, max 8 words, same key words as the voice line (wrap ONE key word in **double stars**)
 - "sub": the extra line the layout needs (see layout), max 14 words
 - "items": [{"t":"short title","d":"one short line","i":"icon"}] icons: ${ICON_LIST}

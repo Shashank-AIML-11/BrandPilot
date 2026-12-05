@@ -97,4 +97,5 @@ export const HINDI_VOICE_RULES = `HINDI VOICE-OVER RULES (the "voice" field of e
 - Brand names, product names, places, prices and the website stay in Latin letters exactly as given. Write amounts as digits ("999 रुपये" or "Rs 999").
 - Short, complete sentences, at most 12 words. End a sentence with "।" after Hindi and "." after an English word. Use commas for natural pauses and "!" only for real emphasis. Do not use "..." or emoji.
 - Vary the delivery like a person would: an open hook line with energy and a question or surprise, calm explaining lines in the middle, a warm, confident call to action at the end.
-- Everything that appears ON SCREEN (title, sub, items, stats, a, b) stays in plain English, saying the same thing as the voice line. Only the "voice" field is Hindi.`;
+- Also return "say": the SAME sentence written in Roman letters the way Indians type Hinglish on WhatsApp (for example "Aapki website ko webhook bhej deta"), same words in the same order as "voice", no Devanagari. It is shown on screen as the live caption.
+- Everything that appears ON SCREEN (title, sub, items, stats, a, b) is written in short Roman-script Hinglish using the SAME key words as the voice line (for example "Ek clear audience", "Feature nahi, takleef ki baat"). Never put Devanagari on screen. Keep English words, brand names and numbers as they are.`;

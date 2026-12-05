@@ -37,6 +37,8 @@ export interface SceneFields {
   img: string;
   /** Optional button text for the closing scene (e.g. "Comment GROW"). */
   btn?: string;
+  /** Roman-script (Hinglish) version of a Hindi voice line: shown as the on-screen caption. */
+  say?: string;
 }
 
 export interface Theme {
@@ -436,7 +438,10 @@ function captionHtml(voice: string, title: string) {
 export function renderScene(s: SceneFields, T: Theme, index: number, total: number, isLast: boolean) {
   let layout = isLast ? LAYOUT_BY_ID.get("cta_end")! : (LAYOUT_BY_ID.get(s.layout) ?? LAYOUT_BY_ID.get("hook")!);
   if (!layout.ok(s)) layout = LAYOUT_BY_ID.get("hook")!;
-  const fields = layout.id === "hook" && !s.title ? { ...s, title: clip(s.voice, 60) } : s;
+  // A scene with no headline shows its spoken line. A Hindi (Devanagari) line cannot be drawn with the embedded Latin font,
+  // so its Roman-script version (say) is used, and without one the scene keeps whatever words it has.
+  const titleFallback = /[\u0900-\u097F]/.test(s.voice) ? (s.say ?? "") : s.voice;
+  const fields = layout.id === "hook" && !s.title && titleFallback ? { ...s, title: clip(titleFallback, 60) } : s;
   const dark = Boolean(layout.dark);
   const bg = dark
     ? layout.id === "cta_end"
@@ -449,7 +454,11 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
   // over a photo the strip and caption must be white
   const onPhoto = layout.id === "photo_hero" || layout.id === "broll";
   const topPhoto = layout.id === "photo_hero" || layout.id === "split_photo" || layout.id === "broll";
-  const html = `<div class="f" style="background:${bg}"><div class="blob b1"></div><div class="blob b2"></div><div class="prog">${prog}</div><div class="top"${topPhoto ? ' style="color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)"' : ""}>${T.hasLogo ? "" : esc(T.brand)}</div>${layout.html(fields, T)}${/[\u0900-\u097F]/.test(s.voice) ? "" : `<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(s.voice, `${fields.title} ${fields.sub}`)}</div>`}</div>`; // no burned-in captions on Hindi voice-overs
+  const html = `<div class="f" style="background:${bg}"><div class="blob b1"></div><div class="blob b2"></div><div class="prog">${prog}</div><div class="top"${topPhoto ? ' style="color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)"' : ""}>${T.hasLogo ? "" : esc(T.brand)}</div>${layout.html(fields, T)}${(() => {
+    // Captions: the spoken line, word by word. Hindi voice-overs are captioned with their Roman-script (Hinglish) line.
+    const capText = /[\u0900-\u097F]/.test(s.voice) ? (s.say ?? "") : s.voice;
+    return capText ? `<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(capText, `${fields.title} ${fields.sub}`)}</div>` : "";
+  })()}</div>`; // no burned-in captions on Hindi voice-overs
   return {
     layout,
     asset: {

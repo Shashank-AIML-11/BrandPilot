@@ -362,7 +362,7 @@ For every piece scoring below the pass mark, rewrite its title, caption and (vid
 - Obey the brand's compliance notes and do's and don'ts exactly.
 - Open with a strong, specific first line. No filler openers, no phrases like "in today's fast-paced world", "unlock", "elevate", "game-changer".
 - Vary sentence length. Use plain words. At most one emoji per few lines, and only if the brand uses them.
-- Keep hashtags out of the caption body. Keep a video script's [HOOK]/[BODY]/[CTA] markers and its length.
+- Keep hashtags out of the caption body. Never add [HOOK]/[BODY]/[CTA] markers or the word CTA. Keep a video script's length.
 - Do not use long dashes (— or –) as punctuation.
 For pieces scoring at or above the pass mark, return empty strings for title, caption and script. Pieces you cannot improve: also empty strings.
 "issues" is one short sentence naming the main problem, or "ok".`;

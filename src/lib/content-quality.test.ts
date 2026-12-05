@@ -373,3 +373,20 @@ describe("stripCaptionLabels", () => {
     expect(stripCaptionLabels("We love CTA buttons in design.")).toBe("We love CTA buttons in design.");
   });
 });
+
+describe("stripScriptMarkers", () => {
+  it("removes markers and the CTA word", async () => {
+    const { stripScriptMarkers, stripCtaWord } = await import("@/lib/content.server");
+    expect(stripScriptMarkers("[HOOK] Hi there. [BODY] Middle. [CTA] Visit us.")).toBe("Hi there.\nMiddle.\nVisit us.");
+    expect(stripCtaWord("pain point, solution, and CTA.")).toBe("pain point, solution, and closing message.");
+  });
+});
+
+describe("poster copy labels without punctuation", () => {
+  it("drops POINT n and CTA labels", async () => {
+    const { posterCopyFor } = await import("@/lib/poster.server");
+    const c = posterCopyFor({ title: "T", image_prompt: "Grow Your Brand | POINT 1 Update Your Profile | POINT 2 Watch Growth Happen | POINT 3 Stress-Free Scheduling | CTA Start Growing Today" }, { website: "" });
+    expect(c.points).toEqual(["Update Your Profile", "Watch Growth Happen", "Stress-Free Scheduling"]);
+    expect(c.cta).toBe("Start Growing Today");
+  });
+});

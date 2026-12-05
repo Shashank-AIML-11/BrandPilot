@@ -337,7 +337,7 @@ export function varietyContext(
       if (!m) return "";
       const tpl = m.template ? posterTemplate(m.template) : null;
       return `- ${s.date} ${s.type} #${s.index + 1}: pillar "${m.pillar}" (${pillarAngle.get(m.pillar) ?? ""}); hook style "${m.hook}" (${hookHow.get(m.hook) ?? ""})${m.angle ? `; angle: ${m.angle}` : ""}${m.why ? `; business reason: ${m.why}` : ""}; occasions near ${s.date}: ${occasionLine(s.date)}${
-        tpl ? `; poster template "${tpl.label}": write image_prompt as HEADLINE || POINT 1 || POINT 2 || POINT 3 || CTA with ${tpl.copyHint}` : ""
+        tpl ? `; poster template "${tpl.label}": write image_prompt as five parts separated by ||, in this order: the headline, three points, the closing action. Write only the words that appear on the poster. Never write labels such as POINT, HEADLINE or CTA. Wording: ${tpl.copyHint}` : ""
       }`;
     })
     .filter(Boolean);

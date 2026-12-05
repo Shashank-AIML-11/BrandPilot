@@ -139,7 +139,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: automation } = useQuery({
     queryKey: ["automation-status"],
     queryFn: () => getAutomationStatus(),
-    staleTime: 60_000,
+    // admin changes show up within seconds, and again whenever the tab is focused
+    staleTime: 5_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
   // The Admin Portal switches override these two: when admin has one OFF, it shows OFF and is locked.
   const adminAutoGenerate = automation?.autoGenerate !== false;
@@ -353,7 +356,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               autoGenerateOn ? "text-emerald-400" : "text-muted-foreground",
             )}
           >
-            {autoGenerateOn ? "ON" : "OFF"}
+            {!adminAutoGenerate ? "LOCKED" : autoGenerateOn ? "ON" : "OFF"}
           </span>
         </span>
       </label>
@@ -382,7 +385,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               autopostOn ? "text-emerald-400" : autopostPending ? "text-amber-400" : "text-muted-foreground",
             )}
           >
-            {autopostOn ? "ON" : autopostPending ? "Confirm" : "OFF"}
+            {automation?.autopost === false ? "LOCKED" : autopostOn ? "ON" : autopostPending ? "Confirm" : "OFF"}
           </span>
         </span>
       </label>

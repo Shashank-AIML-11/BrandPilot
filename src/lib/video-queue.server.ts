@@ -814,7 +814,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
       // shared image before paying for a fresh generation.
       if ((SHARED_IMAGE_TYPES as string[]).includes(item.type)) {
         // Each card gets its own picture. Two cards share one only when their poster copy is identical.
-        const path = `${item.user_id}/${item.scheduled_date}${item.brand_id ? `-${item.brand_id}` : ""}-${item.id}-social.png`;
+        const path = `${item.user_id}/${item.scheduled_date}${item.brand_id ? `-${item.brand_id}` : ""}-${item.id}-social-${Date.now().toString(36)}.png`;
         const { data: sibling } = item.image_prompt
           ? await admin
               .from("content_items")

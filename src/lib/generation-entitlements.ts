@@ -63,7 +63,7 @@ export async function activeOneTimePass(
  * A free week an admin granted to this email (Admin > Leads). The first time the person asks to generate, the grant
  * becomes a normal one-time pass (one generation, no autoposting). Returns null when there is none. Never throws.
  */
-async function claimFreeWeek(userId: string, email: string): Promise<{ id: string; expiresAt: string; usedAt: string | null } | null> {
+export async function claimFreeWeek(userId: string, email: string): Promise<{ id: string; expiresAt: string; usedAt: string | null } | null> {
   const mail = email.trim().toLowerCase();
   if (!mail) return null;
   try {

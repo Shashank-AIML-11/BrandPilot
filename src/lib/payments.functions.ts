@@ -266,9 +266,15 @@ export const getPlanStatus = createServerFn({ method: "POST" })
       .maybeSingle();
     const isRoot = isRootEmail(profile?.email);
 
-    const { activeOneTimePass } = await import("@/lib/generation-entitlements");
+    const { activeOneTimePass, claimFreeWeek } = await import("@/lib/generation-entitlements");
     const pass = await activeOneTimePass(supabaseAdmin, context.userId);
     const oneTime = pass ? { expiresAt: pass.expiresAt, used: Boolean(pass.usedAt) } : null;
+    // A free week granted by an admin turns into a pass the first time this person's plan status is read.
+    const withFreeWeek = async () => {
+      if (oneTime || isRoot) return oneTime;
+      const c = await claimFreeWeek(context.userId, profile?.email ?? "");
+      return c ? { expiresAt: c.expiresAt, used: Boolean(c.usedAt) } : null;
+    };
 
     const { data: sub, error } = await supabaseAdmin
       .from("subscriptions")
@@ -279,10 +285,10 @@ export const getPlanStatus = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!sub) return { ...NO_PLAN, isRoot, oneTime };
+    if (!sub) return { ...NO_PLAN, isRoot, oneTime: await withFreeWeek() };
 
     const plan = planById(sub.plan);
-    if (!plan) return { ...NO_PLAN, isRoot, oneTime };
+    if (!plan) return { ...NO_PLAN, isRoot, oneTime: await withFreeWeek() };
 
     const now = new Date();
     const grace = sub.razorpay_subscription_id ? LEGACY_AUTOPAY_GRACE_DAYS : 0;

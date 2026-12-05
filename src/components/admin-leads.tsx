@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ExternalLink, Loader2, MapPin, MessageCircle, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
-import { listLeads, rewriteNewMessages, searchLeads, updateLead, type LeadRow } from "@/lib/outreach.functions";
+import { grantFreeWeek, listFreeWeeks, listLeads, rewriteNewMessages, searchLeads, updateLead, type LeadRow } from "@/lib/outreach.functions";
 import { instagramSearchLink, whatsappLink, whatsappNumber, LEAD_STATUSES } from "@/lib/leads-score";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +51,7 @@ export function AdminLeads() {
 
   return (
     <div className="space-y-4">
+      <FreeWeeks />
       <div className="surface space-y-3 p-5">
         <div>
           <h2 className="flex items-center gap-2 font-semibold"><Search className="h-4 w-4" /> Find local businesses</h2>
@@ -162,6 +163,56 @@ function LeadCard({ lead, onSave }: { lead: LeadRow; onSave: (v: { status?: (typ
         {lead.maps_url && <Button asChild size="sm" variant="outline"><a href={lead.maps_url} target="_blank" rel="noreferrer"><MapPin className="mr-1 h-4 w-4" /> Maps</a></Button>}
       </div>
       <Input placeholder="Note (what they said, when to follow up)" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== lead.note && onSave({ note })} />
+    </div>
+  );
+}
+
+const STATE_LABEL: Record<string, string> = { waiting: "Waiting for sign-up", signed_up: "Signed up", generated: "Week generated", expired: "Expired" };
+
+/** Give a lead a free week: they sign up with this email, enter their website, and generate one week themselves. */
+function FreeWeeks() {
+  const qc = useQueryClient();
+  const [email, setEmail] = useState("");
+  const { data } = useQuery({ queryKey: ["admin-free-weeks"], queryFn: () => listFreeWeeks(), staleTime: 10_000 });
+  const grant = useMutation({
+    mutationFn: () => grantFreeWeek({ data: { email, note: "" } }),
+    onSuccess: async () => {
+      const text = `Hi! Your free week is ready to unlock. Sign up at https://app.loviza.click with ${email.trim()}, enter your website in Brand Profile, and press Generate Content. It takes a few minutes. Tell me if you get stuck. Shashank, LOVIZA`;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.success("Free week granted. The invitation message is copied, paste it into WhatsApp.");
+      } catch {
+        toast.success("Free week granted.");
+      }
+      setEmail("");
+      qc.invalidateQueries({ queryKey: ["admin-free-weeks"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not grant"),
+  });
+  return (
+    <div className="surface space-y-3 p-5">
+      <div>
+        <h2 className="font-semibold">Free week for a lead</h2>
+        <p className="text-xs text-muted-foreground">
+          Enter the email they will sign up with. They get one free generation (one week of content, no autoposting), valid 30 days to start. One per email.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Input className="min-w-64 flex-1" type="email" placeholder="owner@theirbusiness.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Button disabled={!email.includes("@") || grant.isPending} onClick={() => grant.mutate()}>
+          {grant.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Grant free week
+        </Button>
+      </div>
+      {data && data.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {data.map((g) => (
+            <li key={g.id} className="flex flex-wrap justify-between gap-2">
+              <span>{g.email}</span>
+              <span className="text-xs text-muted-foreground">{STATE_LABEL[g.state] ?? g.state}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

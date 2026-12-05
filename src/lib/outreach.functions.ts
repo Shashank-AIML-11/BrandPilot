@@ -142,3 +142,45 @@ export const rewriteNewMessages = createServerFn({ method: "POST" })
     }
     return { rewritten: n };
   });
+
+/** Gives one email address a free week (one generation, no autoposting). One grant per email. */
+export const grantFreeWeek = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ email: z.string().trim().toLowerCase().email().max(255), note: z.string().max(200).default("") }).parse(i))
+  .handler(async ({ data, context }) => {
+    const userId = await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { untyped } = await import("@/lib/untyped-db.server");
+    const db = untyped(supabaseAdmin);
+    const { error } = await db.from("free_week_grants").insert({ email: data.email, note: data.note, granted_by: userId });
+    if (error) {
+      if (/duplicate|unique/i.test(error.message)) throw new Error("That email already has a free week.");
+      throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const listFreeWeeks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { untyped } = await import("@/lib/untyped-db.server");
+    const db = untyped(supabaseAdmin);
+    const { data } = await db.from("free_week_grants").select("id,email,note,created_at,expires_at,claimed_at,claimed_user_id").order("created_at", { ascending: false }).limit(50);
+    const rows = (data ?? []) as Array<{ id: string; email: string; note: string; created_at: string; expires_at: string; claimed_at: string | null; claimed_user_id: string | null }>;
+    const ids = rows.map((r) => r.claimed_user_id).filter((x): x is string => Boolean(x));
+    const used = new Set<string>();
+    if (ids.length) {
+      const { data: passes } = await db.from("one_time_passes").select("user_id, used_at").in("user_id", ids).like("razorpay_order_id", "free-%");
+      for (const p of (passes ?? []) as Array<{ user_id: string; used_at: string | null }>) if (p.used_at) used.add(p.user_id);
+    }
+    const now = Date.now();
+    return rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      note: r.note,
+      created_at: r.created_at,
+      state: r.claimed_user_id && used.has(r.claimed_user_id) ? "generated" : r.claimed_at ? "signed_up" : new Date(r.expires_at).getTime() < now ? "expired" : "waiting",
+    }));
+  });

@@ -59,6 +59,41 @@ export async function activeOneTimePass(
   }
 }
 
+/**
+ * A free week an admin granted to this email (Admin > Leads). The first time the person asks to generate, the grant
+ * becomes a normal one-time pass (one generation, no autoposting). Returns null when there is none. Never throws.
+ */
+async function claimFreeWeek(userId: string, email: string): Promise<{ id: string; expiresAt: string; usedAt: string | null } | null> {
+  const mail = email.trim().toLowerCase();
+  if (!mail) return null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as LooseClient;
+    const now = new Date().toISOString();
+    const { data: grant } = await db
+      .from("free_week_grants")
+      .update({ claimed_user_id: userId, claimed_at: now })
+      .eq("email", mail)
+      .is("claimed_at", null)
+      .gt("expires_at", now)
+      .select("id")
+      .maybeSingle();
+    if (!grant) return null;
+    const { ONE_TIME_PASS_DAYS } = await import("@/lib/one-time-pass");
+    const expires = new Date(Date.now() + ONE_TIME_PASS_DAYS * 86_400_000).toISOString();
+    const { data: pass, error } = await db
+      .from("one_time_passes")
+      .insert({ user_id: userId, razorpay_order_id: `free-${grant.id}`, amount_paise: 0, status: "paid", paid_at: now, expires_at: expires })
+      .select("id, expires_at, used_at")
+      .maybeSingle();
+    if (error || !pass) return null;
+    return { id: pass.id, expiresAt: pass.expires_at, usedAt: pass.used_at ?? null };
+  } catch (error) {
+    console.error("[free-week] could not claim", error);
+    return null;
+  }
+}
+
 /** Returns the paid plan recorded by checkout. Profile.plan is deliberately not
  * used here because clients can edit their own profile record. */
 export async function getGenerationEntitlement(
@@ -102,7 +137,7 @@ export async function getGenerationEntitlement(
   const plan = planById(current?.plan);
   if (!plan) {
     // No plan: a paid one-time pass still allows the current week's generation.
-    const pass = await activeOneTimePass(supabase, userId);
+    const pass = (await activeOneTimePass(supabase, userId)) ?? (await claimFreeWeek(userId, profile?.email ?? ""));
     const starter = planById("starter");
     if (pass && starter) {
       return {

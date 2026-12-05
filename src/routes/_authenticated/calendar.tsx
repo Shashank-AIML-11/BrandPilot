@@ -30,6 +30,7 @@ import {
   CheckCircle2,
   CalendarDays,
   Copy,
+  MessageCircle,
   Trash2,
 } from "lucide-react";
 
@@ -45,6 +46,7 @@ import { usePostConfirm } from "@/components/post-confirm";
 import { usePostTiming } from "@/components/schedule-posts";
 import { recordPostWithoutReviewConsent } from "@/lib/post-consent.functions";
 import { POST_WITHOUT_REVIEW_TEXT } from "@/lib/post-consent";
+import { ShareWhatsAppDialog } from "@/components/share-whatsapp-dialog";
 import { MoveToWeekDialog } from "@/components/move-to-week";
 import { RoboNudge } from "@/components/robo-nudge";
 import { CampaignDialog } from "@/components/campaign-dialog";
@@ -218,6 +220,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
     (reviewTabOf(item) === "posted" ||
       (reviewTabOf(item) === "reviewed" && item.scheduled_date <= todayKey));
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [shareOpen, setShareOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [postProgress, setPostProgress] = useState<{ done: number; total: number } | null>(null);
   const { ask: askPost, dialog: postDialog } = usePostConfirm();
@@ -1431,6 +1434,10 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
               <Copy className="mr-2 h-4 w-4" />
               Copy to
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setShareOpen(true)} disabled={selectedIds.size === 0 || postProgress !== null}>
+              <MessageCircle className="mr-2 h-4 w-4" />
+              Share on WhatsApp
+            </Button>
             <Button size="sm" onClick={() => void postSelected()} disabled={selectedItems.length === 0 || postProgress !== null}>
               {postProgress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               {postProgress ? `Posting ${postProgress.done}/${postProgress.total}…` : selectedItems.length ? `${reviewTab === "posted" ? "Post again" : "Post now"} (${selectedItems.length})` : reviewTab === "posted" ? "Post again" : "Post now"}
@@ -1751,6 +1758,7 @@ export function CalendarView({ campaign = false }: { campaign?: boolean }) {
       {postDialog}
       {timingDialog}
       <MoveToWeekDialog open={moveOpen} onOpenChange={setMoveOpen} count={selectedIds.size} busy={moving} onMove={(w) => void moveSelected(w)} />
+      <ShareWhatsAppDialog open={shareOpen} onOpenChange={setShareOpen} items={items.filter((i) => selectedIds.has(i.id) && !isFailedItem(i))} />
       <MoveToWeekDialog mode="copy" open={copyOpen} onOpenChange={setCopyOpen} count={selectedIds.size} busy={moving} onMove={(w) => void copySelected(w)} />
       <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <AlertDialogContent>

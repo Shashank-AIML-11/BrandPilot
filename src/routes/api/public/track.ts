@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Visit beacon for loviza.click and app.loviza.click. Cookie-free: the browser sends a random visitor id, a session id,
- * the page and how long it was in view. No IP address or user agent is stored (the user agent is only used to skip bots).
+ * the page and how long it was in view. No IP address is stored. The user agent is reduced to a browser and system name, and the place is the coarse location the host reports (country, city, rounded coordinates).
  * Public by design; it only ever writes anonymous rows into site_visits.
  */
 const ALLOWED_ORIGINS = new Set([
@@ -19,6 +19,27 @@ function cors(request: Request): Record<string, string> {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     Vary: "Origin",
+  };
+}
+
+function agentInfo(ua: string): { browser: string; os: string } {
+  const browser = /edg\//i.test(ua) ? "Edge" : /opr\/|opera/i.test(ua) ? "Opera" : /samsungbrowser/i.test(ua) ? "Samsung Internet" : /chrome|crios/i.test(ua) ? "Chrome" : /firefox|fxios/i.test(ua) ? "Firefox" : /safari/i.test(ua) ? "Safari" : "Other";
+  const os = /android/i.test(ua) ? "Android" : /iphone|ipad|ios/i.test(ua) ? "iOS" : /windows/i.test(ua) ? "Windows" : /mac os|macintosh/i.test(ua) ? "macOS" : /linux|cros/i.test(ua) ? "Linux" : "Other";
+  return { browser, os };
+}
+
+/** Coarse place from the hosting provider's headers. Latitude and longitude are rounded to one decimal (about 11 km). */
+function geoOf(request: Request) {
+  const h = request.headers;
+  const dec = (v: string | null) => { try { return v ? decodeURIComponent(v).slice(0, 80) : null; } catch { return null; } };
+  const num = (v: string | null) => { const n = v ? Number(v) : NaN; return Number.isFinite(n) ? Math.round(n * 10) / 10 : null; };
+  const country = (h.get("x-vercel-ip-country") ?? "").toUpperCase();
+  return {
+    country: /^[A-Z]{2}$/.test(country) ? country : null,
+    region: dec(h.get("x-vercel-ip-country-region")),
+    city: dec(h.get("x-vercel-ip-city")),
+    lat: num(h.get("x-vercel-ip-latitude")),
+    lon: num(h.get("x-vercel-ip-longitude")),
   };
 }
 
@@ -64,7 +85,7 @@ async function handle(request: Request) {
     } else {
       const { error } = await db
         .from("site_visits")
-        .upsert({ id, site, visitor_id: vid, session_id: sid, path, referrer: referrer || null, device, seconds: 0, started_at: now, last_seen_at: now }, { onConflict: "id", ignoreDuplicates: true });
+        .upsert({ id, site, visitor_id: vid, session_id: sid, path, referrer: referrer || null, device, ...geoOf(request), ...agentInfo(request.headers.get("user-agent") ?? ""), seconds: 0, started_at: now, last_seen_at: now }, { onConflict: "id", ignoreDuplicates: true });
       if (error) console.error("[track]", error.message);
     }
     return new Response(null, { status: 204, headers });

@@ -885,13 +885,14 @@ export const getSiteAnalytics = createServerFn({ method: "POST" })
     const since = new Date(Date.now() - data.days * 86_400_000).toISOString();
     const ist = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
-    const [visitsRes, subsRes, passRes] = await Promise.all([
-      db.from("site_visits").select("site, visitor_id, session_id, path, referrer, device, seconds, started_at").gte("started_at", since).order("started_at", { ascending: false }).limit(50000),
+    const [visitsRes, subsRes, passRes, signupsRes] = await Promise.all([
+      db.from("site_visits").select("site, visitor_id, session_id, path, referrer, device, seconds, started_at, country, region, city, lat, lon, browser, os").gte("started_at", since).order("started_at", { ascending: false }).limit(50000),
       db.from("subscriptions").select("plan, price_cents, billing_period, status, created_at, payment_method").gte("created_at", since),
       db.from("one_time_passes").select("amount_paise, status, paid_at").eq("status", "paid").gte("paid_at", since),
+      db.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since),
     ]);
 
-    type V = { site: "landing" | "app"; visitor_id: string; session_id: string; path: string; referrer: string | null; device: string | null; seconds: number; started_at: string };
+    type V = { site: "landing" | "app"; visitor_id: string; session_id: string; path: string; referrer: string | null; device: string | null; seconds: number; started_at: string; country: string | null; region: string | null; city: string | null; lat: number | null; lon: number | null; browser: string | null; os: string | null };
     const visits = (visitsRes.data ?? []) as V[];
 
     const summarise = (rows: V[]) => {
@@ -932,9 +933,66 @@ export const getSiteAnalytics = createServerFn({ method: "POST" })
     }
     const passes = (passRes.data ?? []) as Array<{ amount_paise: number }>;
 
+    // Where visitors are: grouped by visitor (not page view) and by time spent per visit.
+    const countryName = (() => { try { const dn = new Intl.DisplayNames(["en"], { type: "region" }); return (c: string) => dn.of(c) ?? c; } catch { return (c: string) => c; } })();
+    const visitorGroups = <K extends string>(pick: (v: V) => K | null, limit = 10) => {
+      const g = new Map<string, { visitors: Set<string>; sessions: Map<string, number> }>();
+      for (const v of visits) {
+        const k = pick(v);
+        if (!k) continue;
+        const e = g.get(k) ?? { visitors: new Set<string>(), sessions: new Map<string, number>() };
+        e.visitors.add(v.visitor_id);
+        e.sessions.set(v.session_id, (e.sessions.get(v.session_id) ?? 0) + v.seconds);
+        g.set(k, e);
+      }
+      return [...g.entries()]
+        .map(([key, e]) => ({ key, visitors: e.visitors.size, avgSeconds: e.sessions.size ? Math.round([...e.sessions.values()].reduce((a, b) => a + b, 0) / e.sessions.size) : 0 }))
+        .sort((a, b) => b.visitors - a.visitors)
+        .slice(0, limit);
+    };
+    const countries = visitorGroups((v) => v.country).map((r) => ({ code: r.key, name: countryName(r.key), visitors: r.visitors, avgSeconds: r.avgSeconds }));
+    const states = visitorGroups((v) => (v.country === "IN" && v.region ? v.region : null)).map((r) => ({ name: r.key, visitors: r.visitors, avgSeconds: r.avgSeconds }));
+    const cities = visitorGroups((v) => (v.city ? `${v.city}|${v.country ?? ""}` : null)).map((r) => { const [city, cc] = r.key.split("|"); return { name: city!, country: cc ? countryName(cc) : "", visitors: r.visitors, avgSeconds: r.avgSeconds }; });
+    const pointMap = new Map<string, { lat: number; lon: number; visitors: Set<string>; city: string }>();
+    for (const v of visits) {
+      if (v.lat == null || v.lon == null) continue;
+      const k = `${v.lat},${v.lon}`;
+      const e = pointMap.get(k) ?? { lat: v.lat, lon: v.lon, visitors: new Set<string>(), city: v.city ?? "" };
+      e.visitors.add(v.visitor_id);
+      pointMap.set(k, e);
+    }
+    const points = [...pointMap.values()].map((p) => ({ lat: p.lat, lon: p.lon, visitors: p.visitors.size, city: p.city })).sort((a, b) => b.visitors - a.visitors).slice(0, 400);
+
+    // Busiest hours (India time): page views by weekday and hour.
+    const hours: number[][] = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+    for (const v of visits) {
+      const t = new Date(new Date(v.started_at).getTime() + 5.5 * 3_600_000);
+      hours[(t.getUTCDay() + 6) % 7]![t.getUTCHours()]! += 1;
+    }
+
+    // Engagement: share of visits that lasted 30 seconds or more, and visitors who came on more than one day.
+    const sessionSecs = new Map<string, number>();
+    const visitorDays = new Map<string, Set<string>>();
+    for (const v of visits) {
+      sessionSecs.set(v.session_id, (sessionSecs.get(v.session_id) ?? 0) + v.seconds);
+      const set = visitorDays.get(v.visitor_id) ?? new Set<string>();
+      set.add(ist(v.started_at));
+      visitorDays.set(v.visitor_id, set);
+    }
+    const engagedSessions = [...sessionSecs.values()].filter((s) => s >= 30).length;
+    const returning = [...visitorDays.values()].filter((s) => s.size > 1).length;
+    const allVisitors = visitorDays.size;
+    const buyers = [...plans.values()].reduce((a, p) => a + p.purchases, 0);
+
     return {
       days: data.days,
       truncated: visits.length >= 50000,
+      geo: { countries, states, cities, points, located: visits.filter((v) => v.country).length, total: visits.length },
+      hours,
+      browsers: count(visits, (v) => v.browser),
+      systems: count(visits, (v) => v.os),
+      engagement: { engagedRate: sessionSecs.size ? engagedSessions / sessionSecs.size : 0, returningRate: allVisitors ? returning / allVisitors : 0, returning, visitors: allVisitors },
+      funnel: { landing: summarise(visits.filter((v) => v.site === "landing")).visitors, app: summarise(visits.filter((v) => v.site === "app")).visitors, signups: signupsRes.count ?? 0, buyers },
       total: summarise(visits),
       landing: summarise(visits.filter((v) => v.site === "landing")),
       app: summarise(visits.filter((v) => v.site === "app")),

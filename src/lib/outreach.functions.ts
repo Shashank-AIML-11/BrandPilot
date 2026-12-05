@@ -114,3 +114,31 @@ export const updateLead = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Writes fresh messages for every lead still marked New (up to 100), keeping your status and notes. */
+export const rewriteNewMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ hinglish: z.boolean().default(false) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { writeMessages } = await import("@/lib/outreach.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { untyped } = await import("@/lib/untyped-db.server");
+    const db = untyped(supabaseAdmin);
+    const { data: rows, error } = await db.from("outreach_leads").select("id,name,category").eq("status", "new").order("score", { ascending: false }).limit(100);
+    if (error) throw new Error(error.message);
+    const list = (rows ?? []) as Array<{ id: string; name: string; category: string | null }>;
+    if (!list.length) return { rewritten: 0 };
+    const texts = await writeMessages(
+      list.map((l) => ({ place_id: l.id, name: l.name, category: l.category, address: null, phone: null, website: null, maps_url: null, rating: null, reviews: null, photos: null, reasons: [] })),
+      data.hinglish,
+    );
+    let n = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const text = texts[i];
+      if (!text) continue;
+      const { error: e } = await db.from("outreach_leads").update({ message: text, updated_at: new Date().toISOString() }).eq("id", list[i]!.id);
+      if (!e) n += 1;
+    }
+    return { rewritten: n };
+  });

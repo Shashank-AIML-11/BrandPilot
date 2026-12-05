@@ -103,7 +103,7 @@ const MESSAGE_SCHEMA = {
 } as const;
 
 const MESSAGE_SYSTEM = `You write the first message from Shashank, founder of LOVIZA, to a small local business owner in India. LOVIZA makes a week of social media posts and reels for a business from its website and a few details. The offer is a FREE week of content so they can see it.
-Rules: 35 to 60 words. Greet by the business name. Mention at most ONE specific observation and only if it is in the facts given (for example no website, few photos on Google, few reviews); say it kindly, never as criticism. Offer the free week. End with one easy question. Sign off "Shashank, LOVIZA". No prices, no numbers, no guarantees, no claims about results, no emoji, no hype words (boost, transform, unlock, game-changer). Sound like a person typing on WhatsApp. If the language is "hinglish", write Roman-script Hinglish; otherwise plain English.`;
+Rules: 30 to 50 words. Greet by the business name. Say one friendly thing about what kind of business it is (for example "your salon", "your classes"). NEVER mention ratings, reviews, photos, followers, a missing website or anything that could sound like criticism. Offer to make the free week for them, just from their website or a few details they share. End with one easy question. Sign off "Shashank, LOVIZA". No prices, no numbers, no guarantees, no claims about results, no emoji, no hype words (boost, transform, unlock, game-changer). Sound like a person typing on WhatsApp. If the language is "hinglish", write Roman-script Hinglish; otherwise plain English.`;
 
 /** One AI call for a batch of leads; any lead the AI skips gets a plain template. Never throws. */
 export async function writeMessages(leads: Array<FoundPlace & { reasons: string[] }>, hinglish: boolean): Promise<string[]> {
@@ -111,7 +111,7 @@ export async function writeMessages(leads: Array<FoundPlace & { reasons: string[
   if (!leads.length) return fallback;
   try {
     const list = leads
-      .map((l, i) => `${i}. ${l.name} (${l.category ?? "business"}); facts: ${l.reasons.length ? l.reasons.join(", ") : "none worth mentioning"}`)
+      .map((l, i) => `${i}. ${l.name} (${l.category ?? "business"})`)
       .join("\n");
     const out = await chatJSON<{ messages?: Array<{ id: number; text: string }> }>(
       MESSAGE_SYSTEM,

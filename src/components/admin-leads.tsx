@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ExternalLink, Loader2, MapPin, MessageCircle, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
-import { listLeads, searchLeads, updateLead, type LeadRow } from "@/lib/outreach.functions";
+import { listLeads, rewriteNewMessages, searchLeads, updateLead, type LeadRow } from "@/lib/outreach.functions";
 import { instagramSearchLink, whatsappLink, whatsappNumber, LEAD_STATUSES } from "@/lib/leads-score";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ export function AdminLeads() {
     staleTime: 10_000,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-leads"] });
+  const counts = data?.counts ?? {};
 
   const search = useMutation({
     mutationFn: () => searchLeads({ data: { query, pages: Number(pages), hinglish } }),
@@ -34,13 +35,20 @@ export function AdminLeads() {
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Search failed"),
   });
+  const rewrite = useMutation({
+    mutationFn: () => rewriteNewMessages({ data: { hinglish } }),
+    onSuccess: (r) => {
+      toast.success(`${r.rewritten} messages rewritten.`);
+      refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not rewrite"),
+  });
   const update = useMutation({
     mutationFn: (v: { id: string; status?: (typeof LEAD_STATUSES)[number]; note?: string; message?: string }) => updateLead({ data: v }),
     onSuccess: refresh,
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save"),
   });
 
-  const counts = data?.counts ?? {};
   return (
     <div className="space-y-4">
       <div className="surface space-y-3 p-5">
@@ -75,6 +83,9 @@ export function AdminLeads() {
           </Select>
           <Button disabled={query.trim().length < 3 || search.isPending || data?.placesConfigured === false} onClick={() => search.mutate()}>
             {search.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />} Find
+          </Button>
+          <Button variant="outline" disabled={rewrite.isPending || !(counts["new"] ?? 0)} onClick={() => rewrite.mutate()} title="Writes new messages for every lead still marked New. Messages you edited by hand are replaced too.">
+            {rewrite.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Rewrite messages for New leads
           </Button>
         </div>
       </div>

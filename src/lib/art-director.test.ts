@@ -73,3 +73,13 @@ describe("reel dna additions", () => {
     expect(REEL_RECIPES.length).toBeGreaterThanOrEqual(20);
   });
 });
+
+import { fallbackCta } from "./poster.server";
+describe("poster button text", () => {
+  it("varies across posts and is not always WhatsApp", () => {
+    const seen = new Set(Array.from({ length: 40 }, (_, i) => fallbackCta({ whatsapp: "9999999999", website: "x.in" }, `item-${i}`, "x.in")));
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+    expect([...seen].filter((t) => /WhatsApp/.test(t)).length).toBeLessThan(seen.size);
+    expect(fallbackCta({}, "a", "")).not.toMatch(/WhatsApp/);
+  });
+});

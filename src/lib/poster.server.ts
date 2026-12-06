@@ -91,12 +91,29 @@ export function isPlaceholderCopy(text: string): boolean {
   return /\b(?:bold headline|short punchy|short point|feature point|\d+ short|max \d+ words|your headline|your cta|call to action here|lorem ipsum)\b/.test(t) || /^cta with\b/.test(t) || /^headline (?:here|text)\b/.test(t);
 }
 
+/** Closing button text when the writer gave none. Varies by post so the same button does not sit on every card. */
+export function fallbackCta(brand: { website?: string | null; whatsapp?: string | null }, seed: string, host: string): string {
+  const options = [
+    "Save this for later",
+    "Send this to a friend",
+    "Follow for more tips",
+    "Tap to learn more",
+    brand.whatsapp?.trim() ? "Ask us on WhatsApp" : "",
+    brand.whatsapp?.trim() ? "Get details on WhatsApp" : "",
+    host ? `See more at ${host}` : "",
+    "Comment your question",
+    "Book your slot today",
+  ].filter(Boolean);
+  const h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 17);
+  return options[h % options.length]!;
+}
+
 export function posterCopyFor(
-  item: { title?: string | null; summary?: string | null; image_prompt?: string | null },
+  item: { id?: string | null; title?: string | null; summary?: string | null; image_prompt?: string | null },
   brand: { website?: string | null; whatsapp?: string | null },
 ): PosterCopy {
   const host = contactLine(brand);
-  const visit = brand.whatsapp?.trim() ? "Message us on WhatsApp" : host ? `Visit ${host}` : "Learn more";
+  const visit = fallbackCta(brand, String(item.id ?? item.title ?? ""), host);
   // The writer sometimes copies the template labels ("POINT 1:", "HEADLINE:", "CTA:") onto the poster. They are
   // instructions, not copy, so they are removed before the words are counted.
   const clip = (t: string, words: number) => {

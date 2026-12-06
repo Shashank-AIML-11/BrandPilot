@@ -426,7 +426,7 @@ async function styleDirection(admin: Admin, input: ExplainerInput): Promise<stri
       meta.pillar ? `Content pillar for this video: ${meta.pillar}.` : "",
       hook ? `Hook style: ${hook.id} (${hook.how}).` : "",
       recipe
-        ? `Scene recipe to follow as a guide: ${recipe.order} (${recipe.note}). Keep this order where each layout has what it needs; if a layout cannot be filled with real brand information, swap it for the closest one that can.`
+        ? `Scene idea for inspiration only: ${recipe.order} (${recipe.note}). You are the director: compose the scene sequence yourself from the layouts listed, choosing the layout for each scene by what that moment needs. Do not copy the idea literally. Use at least 3 different layout families, put one real-screen scene (notes, switch, reply, sticker, phone) in when the content allows, and never use the same layout twice in a row.`
         : "",
     ].filter(Boolean);
     return lines.length ? `${lines.join("\n")}\n` : "";

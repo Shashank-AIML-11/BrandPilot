@@ -742,6 +742,17 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
           // Presenter reel (HeyGen): used when switched on. Any problem falls through to the standard reel below.
           try {
             const pres = await import("@/lib/presenter.server");
+            if (!pres.presenterEnabled() && pres.presenterTurn(`${item.brand_id ?? ""}:${item.scheduled_date ?? item.id}`)) {
+              // This reel's turn for a presenter, but it is switched off here: say so on the item instead of failing silently.
+              const missing = [
+                (process.env["PRESENTER_REELS"] ?? "").trim().toLowerCase() === "on" ? "" : "PRESENTER_REELS=on",
+                process.env["HEYGEN_API_KEY"]?.trim() ? "" : "HEYGEN_API_KEY",
+                process.env["HEYGEN_AVATAR_ID"]?.trim() ? "" : "HEYGEN_AVATAR_ID",
+              ].filter(Boolean).join(", ");
+              const { data: sm } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
+              const cur = ((sm as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
+              await admin.from("content_items").update({ style_meta: { ...cur, presenter_skipped: `missing in this environment: ${missing}` } } as never).eq("id", item.id);
+            }
             if (pres.presenterEnabled() && pres.presenterTurn(`${item.brand_id ?? ""}:${item.scheduled_date ?? item.id}`)) {
               const { data: m } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
               const meta = ((m as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
@@ -756,6 +767,12 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
             }
           } catch (presenterError) {
             console.error("[presenter] falling back to the standard reel:", presenterError instanceof Error ? presenterError.message : presenterError);
+            // Leave a visible reason on the item (Admin can read style_meta.presenter_error) instead of failing silently.
+            try {
+              const { data: pm } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
+              const cur = ((pm as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
+              await admin.from("content_items").update({ style_meta: { ...cur, presenter_error: (presenterError instanceof Error ? presenterError.message : String(presenterError)).slice(0, 240) } } as never).eq("id", item.id);
+            } catch { /* note only */ }
           }
           try {
           if (!job) job = await createVideoJob(

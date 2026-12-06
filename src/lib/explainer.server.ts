@@ -516,7 +516,7 @@ export async function prepareScenes(
     if (info) funnel = `Funnel stage for this video: ${info.label}. ${info.job} Next step to end on: ${info.cta}${meta["growth_topic"] ? `\nTopic to build the video around: ${String(meta["growth_topic"])}` : ""}\nNever state how many features, templates or content types the product has unless that exact number is in the brand information.\n`;
   } catch { /* the video is still written without it */ }
   try {
-    const [{ chatJSON }, { brandContext }] = await Promise.all([import("@/lib/ai.server"), import("@/lib/content.server")]);
+    const [{ chatJSON, writerChatOptions }, { brandContext }] = await Promise.all([import("@/lib/ai.server"), import("@/lib/content.server")]);
     const plan = explainerPlan(input);
     const ask = (feedback: string) => chatJSON<{ scenes?: Record<string, unknown>[] }>(
       `You direct short vertical explainer videos that sell one specific brand, in the style of polished social-media motion graphics. Plain, human, specific. Never invent prices, numbers, awards, statistics, customers, testimonials or ratings that are not in the brand information. ${lang === "hi" ? "Spoken voice lines are in Hindi; all on-screen text is plain English." : "Write every word, spoken lines and on-screen text, in plain English only. Never mix in Hindi or any other language, not even one word."}`,
@@ -552,6 +552,7 @@ Use at most ${maxImages} picture layouts. Use between ${maxBroll > 0 ? 1 : 0} an
 This brand is software, so its footage shows the PEOPLE it helps, never the product itself: a small-business owner at a laptop, a cafe or shop owner checking a phone, a team planning at a desk, a founder finishing work early and relaxing. For software, "img" is 2 to 4 plain words for that (for example "shop owner laptop", "cafe owner phone", "team planning desk"); the rule about naming the brand's own product does not apply. Use footage for the hook or problem scene and for the payoff scene, and use product, list and number layouts for the middle.` : ""}
 ${feedback}Return JSON: {"scenes":[...]}`,
       SCENE_SCHEMA as unknown as Record<string, unknown>,
+      writerChatOptions(),
     );
     // Gate: a script full of stock phrases gets one rewrite with the exact complaints; the better draft is kept.
     let out = await ask("");

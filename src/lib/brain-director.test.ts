@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/ai.server", () => ({
+  writerChatOptions: (extra: object = {}) => ({ ...extra }),
   chatJSON: vi.fn(async () => ({
     items: [
       { i: 0, pillar: "Education", hook: "myth_bust", angle: 1, recipe: "myth_vs_fact_card", why: "trust first; audience asked about care" },

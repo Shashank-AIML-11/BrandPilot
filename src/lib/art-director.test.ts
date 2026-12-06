@@ -46,3 +46,20 @@ describe("art director", () => {
     expect(r.png[0]).toBe(2);
   });
 });
+
+import { writerChatOptions } from "./ai.server";
+describe("writer model switch", () => {
+  const save = { p: process.env["TEXT_PROVIDER"], w: process.env["WRITER_MODEL"] };
+  it("only switches on OpenRouter when WRITER_MODEL is set", () => {
+    process.env["TEXT_PROVIDER"] = "openrouter";
+    process.env["WRITER_MODEL"] = "anthropic/claude-sonnet-5.5";
+    expect(writerChatOptions({ maxTokens: 5 })).toEqual({ maxTokens: 5, modelOverride: "anthropic/claude-sonnet-5.5" });
+    process.env["TEXT_PROVIDER"] = "groq";
+    expect(writerChatOptions().modelOverride).toBeUndefined();
+    process.env["TEXT_PROVIDER"] = "openrouter";
+    delete process.env["WRITER_MODEL"];
+    expect(writerChatOptions().modelOverride).toBeUndefined();
+    if (save.p === undefined) delete process.env["TEXT_PROVIDER"]; else process.env["TEXT_PROVIDER"] = save.p;
+    if (save.w !== undefined) process.env["WRITER_MODEL"] = save.w;
+  });
+});

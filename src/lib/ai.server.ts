@@ -54,6 +54,17 @@ export function strategyChatOptions(): ChatOptions {
   };
 }
 
+/**
+ * Writer settings: the steps people read and judge (hooks, scripts, captions, reel scenes) can use a stronger model than
+ * the cheap helper calls. Set WRITER_MODEL to an OpenRouter model id (for example "anthropic/claude-sonnet-5.5").
+ * Unset, or when the text provider is not OpenRouter, nothing changes. Merge extra options through `extra`.
+ */
+export function writerChatOptions(extra: ChatOptions = {}): ChatOptions {
+  const openrouter = (process.env["TEXT_PROVIDER"] ?? "").trim().toLowerCase() === "openrouter";
+  const model = process.env["WRITER_MODEL"]?.trim();
+  return openrouter && model ? { ...extra, modelOverride: model } : { ...extra };
+}
+
 const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**

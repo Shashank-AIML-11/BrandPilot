@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { chatJSON } from "@/lib/ai.server";
+import { chatJSON, writerChatOptions } from "@/lib/ai.server";
 import {
   SYSTEM_PROMPT,
   activePlatforms,
@@ -198,6 +198,7 @@ async function runJob(admin: AdminClient, job: JobRow) {
           SYSTEM_PROMPT,
           weekPrompt(brand as never, batchDates, strategy, quotas, batchActiveTypes, brainContext),
           buildWeekResponseSchema(batchActiveTypes),
+          writerChatOptions(),
         );
         break;
       } catch (error) {
@@ -271,6 +272,7 @@ async function runJob(admin: AdminClient, job: JobRow) {
           SYSTEM_PROMPT,
           weekPrompt(brand as never, retryDates, strategy, missingQuotas, retryTypes as never, brainContext),
           buildWeekResponseSchema(retryTypes as never),
+          writerChatOptions(),
         );
         const extraDays = (again.days ?? []) as Array<{ date?: string }>;
         const extra = retryDates.flatMap((date, index) => {
@@ -306,6 +308,7 @@ async function runJob(admin: AdminClient, job: JobRow) {
             SYSTEM_PROMPT,
             weekPrompt(brand as never, [m.date], strategy, one, [m.type] as never, brainContext),
             buildWeekResponseSchema([m.type] as never),
+          writerChatOptions(),
           );
           const day = (single.days ?? [])[0] ?? {};
           rows = [

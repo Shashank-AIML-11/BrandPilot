@@ -5,7 +5,7 @@
  * and the content types, and picks from candidates that are still fresh. Every pick is validated;
  * anything invalid or missing falls back to the rotation plan, so this can only improve the plan.
  */
-import { chatJSON } from "@/lib/ai.server";
+import { chatJSON, writerChatOptions } from "@/lib/ai.server";
 import type { Playbook } from "@/lib/playbook.server";
 
 export interface DirectSlot {
@@ -125,7 +125,7 @@ export async function directPicks(input: Input): Promise<Map<string, DirectPick>
       SYSTEM,
       prompt,
       SCHEMA as never,
-      { reasoningEffort: "low", maxTokens: 3500 },
+      writerChatOptions({ reasoningEffort: "low", maxTokens: 3500 }),
     ),
     timeout,
   );

@@ -123,9 +123,9 @@ export function posterCopyFor(
   const host = contactLine(brand);
   const seedKey = String(item.id ?? item.title ?? "");
   const visit = fallbackCta(brand, seedKey, host);
-  // The writer likes "Message us on WhatsApp"; it may stay on about one post in three so the button is not the same everywhere.
+  // The writer likes "Message us on WhatsApp"; it may stay on about one post in six so the button is not the same everywhere.
   const hashKey = [...seedKey].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 5);
-  const varied = (cta: string) => (/whatsapp/i.test(cta) && hashKey % 3 !== 0 ? fallbackCta({ website: brand.website ?? "" }, seedKey, host) : cta);
+  const varied = (cta: string) => (/whatsapp/i.test(cta) && hashKey % 6 !== 0 ? fallbackCta({ website: brand.website ?? "" }, seedKey, host) : cta);
   // The writer sometimes copies the template labels ("POINT 1:", "HEADLINE:", "CTA:") onto the poster. They are
   // instructions, not copy, so they are removed before the words are counted.
   const clip = (t: string, words: number) => {

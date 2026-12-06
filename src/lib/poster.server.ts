@@ -7,6 +7,7 @@
  * If anything fails the caller keeps the plain photo, so generation never breaks.
  */
 import { imageSize } from "@/lib/image-size";
+import { protectTextZone, trimLogo } from "@/lib/photo-contrast.server";
 import { POPPINS_400, POPPINS_600, POPPINS_800 } from "@/lib/poster-fonts";
 import { POPPINS_400_TTF, POPPINS_600_TTF, POPPINS_800_TTF } from "@/lib/poster-fonts-ttf";
 
@@ -554,9 +555,14 @@ export async function composePoster(opts: {
     style: "normal" as const,
   });
   const fonts = [font(POPPINS_400, 400), font(POPPINS_600, 600), font(POPPINS_800, 800)];
+  // Logo: crop dead margins so the wordmark fills its space. Photo: when the headline sits straight on it, darken the
+  // part behind the text as much as this particular photo needs (a white TV or a light wall needs a heavy shade).
+  const brandPrepared: PosterBrand = opts.brand.logo ? { ...opts.brand, logo: { ...opts.brand.logo, bytes: trimLogo(opts.brand.logo.bytes) } } : opts.brand;
+  const fullBleed = !opts.framed && (!opts.template || opts.template === "hero_gradient");
+  const photoPrepared = opts.photo && fullBleed ? await protectTextZone(opts.photo, w, hh) : opts.photo;
   const draw = (withLogo: boolean, withPhoto: boolean) =>
     renderPng(
-      build(hash(opts.seed), w, hh, withPhoto && opts.photo ? dataUri(opts.photo) : null, opts.copy, withLogo ? opts.brand : { ...opts.brand, logo: null }, opts.template, opts.framed),
+      build(hash(opts.seed), w, hh, withPhoto && photoPrepared ? dataUri(photoPrepared) : null, opts.copy, withLogo ? brandPrepared : { ...brandPrepared, logo: null }, opts.template, opts.framed),
       w, hh, fonts,
     );
   try {
@@ -668,7 +674,8 @@ export async function composeVideoOverlays(opts: {
 }): Promise<{ hook: Uint8Array; card: Uint8Array; width: number; height: number }> {
   const W = 1080;
   const H = 1920;
-  const { copy, brand } = opts;
+  const { copy } = opts;
+  const brand: PosterBrand = opts.brand.logo ? { ...opts.brand, logo: { ...opts.brand.logo, bytes: trimLogo(opts.brand.logo.bytes) } } : opts.brand;
   const primary = cleanColor(brand.colors?.primary, "#4f46e5");
   const accent = cleanColor(brand.colors?.accent, "#f59e0b");
   const pad = 72;
@@ -856,7 +863,7 @@ async function composeCarouselSlideOnce(opts: {
     w,
     hh,
     opts.photo ? dataUri(opts.photo) : null,
-    opts.brand,
+    opts.brand.logo ? { ...opts.brand, logo: { ...opts.brand.logo, bytes: trimLogo(opts.brand.logo.bytes) } } : opts.brand,
     opts.style,
   );
   const svg = await satori(tree as never, { width: w, height: hh, fonts: [font(POPPINS_400, 400), font(POPPINS_600, 600), font(POPPINS_800, 800)] });

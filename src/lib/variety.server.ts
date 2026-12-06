@@ -50,6 +50,11 @@ export const REEL_RECIPES: Array<{ id: string; order: string; note: string }> = 
   { id: "settings_walkthrough", order: "hook > statement > steps > phone_post > checklist > cta_end", note: "one thing most people get wrong, the exact steps to fix it, what changes after; short punchy lines, one highlighted word per scene" },
   { id: "ranked_picks", order: "hook > stat_grid > feature_cards > tags > statement > cta_end", note: "a numbered set of picks (top 5 or 9), each with a one-line reason; say how many in the first scene" },
   { id: "doodle_story", order: "question > timeline > stat_hero > problem_solution > statement > cta_end", note: "tell one real moment as a story with a single number at the turning point; plain light scenes, no stock footage" },
+  { id: "creator_notes", order: "wall_text > notes_list > statement > phone_post > cta_end", note: "a creator's honest take, then their own notes with the steps; plain talking voice" },
+  { id: "reply_story", order: "reply_comment > feature_cards > ask_sticker > checklist > cta_end", note: "answer a real customer question, then another one; feels like replying to followers" },
+  { id: "typographic", order: "kinetic_stack > wall_text > stat_hero > checklist > cta_end", note: "all type, no pictures: punchy giant words, one strong statement, one real number" },
+  { id: "qa_series", order: "ask_sticker > reply_comment > notes_list > statement > cta_end", note: "two quick questions customers ask, answered fast, then a short note of what to do" },
+  { id: "hot_take", order: "wall_text > problem_solution > kinetic_stack > steps > cta_end", note: "a bold opinion about the industry, why people get it wrong, the better way" },
   { id: "myth_vs_fact_card", order: "hook > problem_solution > compare > checklist > statement > cta_end", note: "stamp the myth as wrong, then show the right way side by side and what to do now" },
 ];
 

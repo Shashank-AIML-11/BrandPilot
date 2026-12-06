@@ -412,6 +412,36 @@ export const LAYOUTS: Layout[] = [
     },
   },
   {
+    id: "wall_text",
+    use: "Bold text on a plain background, like a creator's text post: ONE strong statement of 12 to 26 words in title, optional short sub. Good for opinions, mistakes and hard truths.",
+    ok: (s) => plain(s.title).split(/\s+/).length >= 8,
+    html: (s, T) => `<div class="body" style="justify-content:center"><h2 style="font-size:${plain(s.title).length > 120 ? 40 : 48}px;line-height:1.22">${esc(clip(s.title, 190)).replace(/\*\*(.+?)\*\*/g, "<em>$1</em>")}</h2>${s.sub ? `<div class="sub" style="margin-top:28px">${esc(clip(plain(s.sub), 90))}</div>` : ""}</div>`,
+  },
+  {
+    id: "kinetic_stack",
+    use: "2 to 4 giant words stacked one under the other, each on its own line (title words split by spaces, 2 to 6 words). Good for punchy rhythms like 'Post. Learn. Repeat.' or a one-line promise.",
+    ok: (s) => { const n = plain(s.title).split(/\s+/).filter(Boolean).length; return n >= 2 && n <= 6; },
+    html: (s, T) => `<div class="body" style="justify-content:center">${plain(s.title).split(/\s+/).filter(Boolean).slice(0, 6).map((w, i) => `<div style="font-weight:800;font-size:${plain(s.title).length > 22 ? 110 : 140}px;line-height:1;letter-spacing:-3px;text-transform:uppercase;${i % 2 ? `color:${T.accent}` : ""};animation:rise .5s ${(i * 0.22).toFixed(2)}s both">${esc(w.replace(/[.,!?]+$/, ""))}</div>`).join("")}${s.sub ? `<div class="sub" style="margin-top:34px">${esc(clip(plain(s.sub), 90))}</div>` : ""}</div>`,
+  },
+  {
+    id: "notes_list",
+    use: "A phone Notes app screen: title is the note's heading and items=[{t}] are 3 to 5 short lines (steps, rules, a checklist). Feels like a creator showing their own notes.",
+    ok: hasItems(3),
+    html: (s, T) => `<div class="body"><div class="phone" style="width:560px;border-width:8px"><div class="notch"></div><div class="scr" style="background:#fffdf5;padding:22px 26px 36px;min-height:640px"><div style="display:flex;justify-content:space-between;color:#d99a00;font-weight:700;font-size:21px;margin-bottom:18px"><span>&lsaquo; Notes</span><span>&#8226;&#8226;&#8226;</span></div><div style="font-weight:800;font-size:36px;line-height:1.15;margin-bottom:20px">${esc(clip(plain(s.title), 60))}</div>${items(s, 5).map((x, i) => `<div style="display:flex;gap:16px;align-items:flex-start;padding:13px 0;border-top:1px solid #ece6d0;animation:rise .45s ${(0.2 + i * 0.28).toFixed(2)}s both"><div style="width:30px;height:30px;border-radius:50%;border:3px solid #d99a00;flex:none;margin-top:3px"></div><div style="font-weight:600;font-size:27px;line-height:1.3">${esc(clip(x.t, 60))}</div></div>`).join("")}</div></div></div>`,
+  },
+  {
+    id: "reply_comment",
+    use: "Replying to a viewer's comment: sub is the comment or question a customer might ask (max 14 words), title is the answer headline. Feels like a creator answering a follower.",
+    ok: (s) => Boolean(s.title && s.sub),
+    html: (s, T) => `<div class="body" style="justify-content:center"><div style="background:#fff;color:#0f172a;border-radius:28px;padding:22px 26px;box-shadow:0 14px 40px rgba(15,23,42,.18);animation:pop .6s both"><div style="display:flex;gap:14px;align-items:center;margin-bottom:10px"><div style="width:44px;height:44px;border-radius:50%;background:${T.accent}"></div><div style="font-weight:700;font-size:21px;color:#64748b">A customer asked</div></div><div style="font-weight:700;font-size:30px;line-height:1.3">${esc(clip(plain(s.sub), 100))}</div></div><div style="margin:12px 0 0 40px;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:20px solid #fff"></div><h2 style="margin-top:34px;animation:rise .6s .5s both">${emph(s.title)}</h2></div>`,
+  },
+  {
+    id: "ask_sticker",
+    use: "An 'Ask me a question' sticker: sub is the follower's question (max 14 words), title is the direct answer. Looks like an Instagram question sticker above the answer.",
+    ok: (s) => Boolean(s.title && s.sub),
+    html: (s, T) => `<div class="body" style="justify-content:center"><div style="background:#fff;color:#0f172a;border-radius:26px;overflow:hidden;box-shadow:0 14px 40px rgba(15,23,42,.18);animation:pop .6s both"><div style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af);color:#fff;font-weight:800;font-size:22px;text-align:center;padding:14px">Ask me a question</div><div style="font-weight:700;font-size:31px;line-height:1.3;padding:26px 28px;text-align:center">${esc(clip(plain(s.sub), 100))}</div></div><h2 style="margin-top:40px;animation:rise .6s .5s both">${emph(s.title)}</h2></div>`,
+  },
+  {
     id: "cta_end",
     dark: true,
     use: "FINAL scene only: call to action with the brand name, a button and the website.",

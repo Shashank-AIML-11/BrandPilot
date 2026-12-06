@@ -395,9 +395,10 @@ function BrandAssets({
             </Button>
           </div>
       </div>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
       <div className="space-y-2">
         <Label>Brand colours</Label>
-        <div className="grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {COLOR_FIELDS.map((c) => (
             <div key={c.key} className="space-y-1">
               <div className="flex items-center gap-2">
@@ -419,6 +420,23 @@ function BrandAssets({
             </div>
           ))}
         </div>
+      </div>
+      <div className="space-y-2">
+        <Field id="voice_style" label="Voice-over voice">
+          <select
+            id="voice_style"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={form.voice_style}
+            onChange={(e) => setForm((f) => ({ ...f, voice_style: e.target.value }))}
+          >
+            {VOICE_STYLES.map((v) => (
+              <option key={v.value} value={v.value}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
       </div>
       <BrandDocuments brandId={brandId} />
       <FilePreview {...preview} />
@@ -798,20 +816,15 @@ function BrandProfilePage() {
               onChange={(e) => set("whatsapp_number", e.target.value)}
             />
           </Field>
-          <Field id="voice_style" label="Voice-over voice">
-            <select
-              id="voice_style"
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              value={form.voice_style}
-              onChange={(e) => set("voice_style", e.target.value)}
-            >
-              {VOICE_STYLES.map((v) => (
-                <option key={v.value} value={v.value}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="flex items-end">
+          <WebsiteScan
+            website={form.website}
+            brandId={isAgency ? activeBrand?.id : data?.id}
+            current={form as unknown as Record<string, string>}
+            currentHandles={form.social_handles}
+            onApprove={applyScan}
+          />
+          </div>
           <Field id="business_name" label="Business name *">
             <Input
               id="business_name"
@@ -822,13 +835,6 @@ function BrandProfilePage() {
             />
           </Field>
         </div>
-        <WebsiteScan
-          website={form.website}
-          brandId={isAgency ? activeBrand?.id : data?.id}
-          current={form as unknown as Record<string, string>}
-          currentHandles={form.social_handles}
-          onApprove={applyScan}
-        />
       </ProfileSection>
 
       <ProfileSection title="Audit report" hint="A quick check of your website, as soon as you enter it.">

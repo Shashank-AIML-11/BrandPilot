@@ -53,7 +53,12 @@ export const LEAD_STATUSES = ["new", "messaged", "replied", "free_week", "paid",
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 /** Plain message used when the AI writer is unavailable. */
-export function fallbackMessage(name: string, hinglish: boolean): string {
+export function fallbackMessage(name: string, hinglish: boolean, fixes = 0): string {
+  if (fixes > 0) {
+    return hinglish
+      ? `Hi, main Shashank hoon, LOVIZA se. Maine ${name} ki Google listing aur website dekhi, aur ${fixes} chhoti cheezein mili jo aur customers la sakti hain. Main woh aapko ek hafte ke free social media content ke saath bhej dunga. Bhej doon?`
+      : `Hi, this is Shashank from LOVIZA. I had a quick look at ${name}'s Google listing and website and found ${fixes} small things that could bring in more customers. I'll share them along with a free week of social media content. Shall I send them over?`;
+  }
   return hinglish
     ? `Hi, main Shashank hoon, LOVIZA se. ${name} ke liye main ek hafte ka social media content free mein bana dena chahta hoon, bas aapki website ya details chahiye. Kya main bana doon?`
     : `Hi, this is Shashank from LOVIZA. I'd like to make a full week of social media content for ${name} for free, just from your website or a few details. Shall I go ahead?`;

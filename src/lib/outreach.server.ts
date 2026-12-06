@@ -105,16 +105,23 @@ const MESSAGE_SCHEMA = {
 const MESSAGE_SYSTEM = `You write the first message from Shashank, founder of LOVIZA, to a small local business owner in India. LOVIZA makes a week of social media posts and reels for a business from its website and a few details. The offer is a FREE week of content so they can see it.
 Rules: 30 to 50 words. Greet by the business name. Say one friendly thing about what kind of business it is (for example "your salon", "your classes"). NEVER mention ratings, reviews, photos, followers, a missing website or anything that could sound like criticism. Offer to make the free week for them, just from their website or a few details they share. End with one easy question. Sign off "Shashank, LOVIZA". No prices, no numbers, no guarantees, no claims about results, no emoji, no hype words (boost, transform, unlock, game-changer). Sound like a person typing on WhatsApp. If the language is "hinglish", write Roman-script Hinglish; otherwise plain English.`;
 
+const AUDIT_RULE = `
+Some businesses below have "audit: N quick fixes". For those, say you had a quick look at their Google listing and website and found N small things that could bring in more customers, and that you will share them along with the free week. Use the exact number N. Never name or describe the fixes in this first message, and keep it friendly, never critical.`;
+
+export type MessageLead = FoundPlace & { reasons: string[]; findings?: string[] };
+
 /** One AI call for a batch of leads; any lead the AI skips gets a plain template. Never throws. */
-export async function writeMessages(leads: Array<FoundPlace & { reasons: string[] }>, hinglish: boolean): Promise<string[]> {
-  const fallback = leads.map((l) => fallbackMessage(l.name, hinglish));
+export async function writeMessages(leads: MessageLead[], hinglish: boolean): Promise<string[]> {
+  const fallback = leads.map((l) =>
+    l.findings?.length ? fallbackMessage(l.name, hinglish, l.findings.length) : fallbackMessage(l.name, hinglish),
+  );
   if (!leads.length) return fallback;
   try {
     const list = leads
-      .map((l, i) => `${i}. ${l.name} (${l.category ?? "business"})`)
+      .map((l, i) => `${i}. ${l.name} (${l.category ?? "business"})${l.findings?.length ? ` audit: ${l.findings.length} quick fixes` : ""}`)
       .join("\n");
     const out = await chatJSON<{ messages?: Array<{ id: number; text: string }> }>(
-      MESSAGE_SYSTEM,
+      leads.some((l) => l.findings?.length) ? MESSAGE_SYSTEM + AUDIT_RULE : MESSAGE_SYSTEM,
       `Language: ${hinglish ? "hinglish" : "english"}\nBusinesses:\n${list}\n\nReturn one message per id.`,
       MESSAGE_SCHEMA as unknown as Record<string, unknown>,
     );

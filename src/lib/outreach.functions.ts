@@ -27,6 +27,8 @@ export interface LeadRow {
   score: number;
   reasons: string[];
   message: string;
+  findings: string[];
+  audited_at: string | null;
   status: (typeof LEAD_STATUSES)[number];
   note: string;
   search_query: string | null;
@@ -34,7 +36,7 @@ export interface LeadRow {
   created_at: string;
 }
 
-const COLS = "id,name,category,address,phone,website,maps_url,rating,reviews,photos,score,reasons,message,status,note,search_query,messaged_at,created_at";
+const COLS = "id,name,category,address,phone,website,maps_url,rating,reviews,photos,score,reasons,message,findings,audited_at,status,note,search_query,messaged_at,created_at";
 
 export const searchLeads = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -141,6 +143,50 @@ export const rewriteNewMessages = createServerFn({ method: "POST" })
       if (!e) n += 1;
     }
     return { rewritten: n };
+  });
+
+/** Audits the best New leads that have not been audited yet (up to 20): Google listing facts plus a safe look at their website, then rewrites each message around the findings. */
+export const auditNewLeads = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ hinglish: z.boolean().default(false) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { writeMessages } = await import("@/lib/outreach.server");
+    const { fetchPublicPage } = await import("@/lib/site-fetch.server");
+    const { analyzeHtml, auditFindings } = await import("@/lib/lead-audit");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { untyped } = await import("@/lib/untyped-db.server");
+    const db = untyped(supabaseAdmin);
+    const { data: rows, error } = await db
+      .from("outreach_leads")
+      .select("id,place_id,name,category,address,phone,website,maps_url,rating,reviews,photos")
+      .eq("status", "new")
+      .is("audited_at", null)
+      .order("score", { ascending: false })
+      .limit(20);
+    if (error) throw new Error(error.message);
+    const list = (rows ?? []) as Array<{ id: string; place_id: string; name: string; category: string | null; address: string | null; phone: string | null; website: string | null; maps_url: string | null; rating: number | null; reviews: number | null; photos: number | null }>;
+    if (!list.length) return { audited: 0, withFindings: 0 };
+    const audits: Array<string[]> = [];
+    for (let i = 0; i < list.length; i += 5) {
+      const batch = await Promise.all(
+        list.slice(i, i + 5).map(async (l) => {
+          const page = l.website ? await fetchPublicPage(l.website) : null;
+          return auditFindings(l, page ? analyzeHtml(page.html, page.finalUrl) : null);
+        }),
+      );
+      audits.push(...batch);
+    }
+    const texts = await writeMessages(list.map((l, i) => ({ ...l, reasons: [], findings: audits[i] ?? [] })), data.hinglish);
+    let withFindings = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const findings = audits[i] ?? [];
+      if (findings.length) withFindings += 1;
+      const patch: Record<string, unknown> = { findings, audited_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      if (findings.length && texts[i]) patch["message"] = texts[i];
+      await db.from("outreach_leads").update(patch).eq("id", list[i]!.id);
+    }
+    return { audited: list.length, withFindings };
   });
 
 /** Gives one email address a free week (one generation, no autoposting). One grant per email. */

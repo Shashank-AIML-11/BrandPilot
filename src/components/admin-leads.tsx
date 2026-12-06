@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ExternalLink, Loader2, MapPin, MessageCircle, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
-import { grantFreeWeek, listFreeWeeks, listLeads, rewriteNewMessages, searchLeads, updateLead, type LeadRow } from "@/lib/outreach.functions";
+import { auditNewLeads, grantFreeWeek, listFreeWeeks, listLeads, rewriteNewMessages, searchLeads, updateLead, type LeadRow } from "@/lib/outreach.functions";
 import { instagramSearchLink, whatsappLink, whatsappNumber, LEAD_STATUSES } from "@/lib/leads-score";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,14 @@ export function AdminLeads() {
       refresh();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not rewrite"),
+  });
+  const audit = useMutation({
+    mutationFn: () => auditNewLeads({ data: { hinglish } }),
+    onSuccess: (r) => {
+      toast.success(r.audited ? `${r.audited} leads audited, ${r.withFindings} have fixes to offer.` : "No new leads left to audit.");
+      refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not audit"),
   });
   const update = useMutation({
     mutationFn: (v: { id: string; status?: (typeof LEAD_STATUSES)[number]; note?: string; message?: string }) => updateLead({ data: v }),
@@ -87,6 +95,9 @@ export function AdminLeads() {
           </Button>
           <Button variant="outline" disabled={rewrite.isPending || !(counts["new"] ?? 0)} onClick={() => rewrite.mutate()} title="Writes new messages for every lead still marked New. Messages you edited by hand are replaced too.">
             {rewrite.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Rewrite messages for New leads
+          </Button>
+          <Button variant="outline" disabled={audit.isPending || !(counts["new"] ?? 0)} onClick={() => audit.mutate()} title="Checks the top 20 New leads that were not audited yet: Google listing and website. Writes the fixes below each lead and rewrites the message to offer them with the free week.">
+            {audit.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Audit top 20 New leads
           </Button>
         </div>
       </div>
@@ -150,6 +161,13 @@ function LeadCard({ lead, onSave }: { lead: LeadRow; onSave: (v: { status?: (typ
           <SelectContent>{LEAD_STATUSES.map((s) => <SelectItem key={s} value={s}>{LABEL[s]}</SelectItem>)}</SelectContent>
         </Select>
       </div>
+      {lead.findings.length > 0 && (
+        <div className="rounded-md bg-primary/5 p-2 text-xs">
+          <div className="mb-1 font-medium">Quick fixes to share with the free week</div>
+          <ul className="list-disc space-y-0.5 pl-4">{lead.findings.map((f) => <li key={f}>{f}</li>)}</ul>
+          <button className="mt-1 underline" onClick={() => void navigator.clipboard.writeText(lead.findings.map((f, i) => `${i + 1}. ${f}`).join("\n")).then(() => toast.success("Fixes copied"))}>Copy fixes</button>
+        </div>
+      )}
       <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} onBlur={() => message !== lead.message && onSave({ message })} />
       <div className="flex flex-wrap gap-2">
         {wa ? (

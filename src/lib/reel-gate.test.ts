@@ -45,3 +45,23 @@ describe("price without an amount", () => {
     expect(genericScenes([{ voice: "Plans start at INR 1,499 a month.", title: "", sub: "" }]).length).toBe(0);
   });
 });
+
+describe("generic copy found in real reviewed reels", () => {
+  it("flags stock phrases and a headline that repeats the voice", async () => {
+    const { genericScenes } = await import("./reel-gate");
+    const bad = [
+      { voice: "Hook line here today", title: "Hook" },
+      { voice: "Engage your audience today with posts.", title: "Other words entirely" },
+      { voice: "Imagine vibrant colours for your shop.", title: "Colours" },
+      { voice: "Join Acme Today and grow", title: "Join" },
+      { voice: "Focus on running your business.", title: "Focus" },
+      { voice: "Your first post takes three minutes", title: "Your first post takes three minutes" },
+    ];
+    const f = genericScenes(bad, []);
+    expect(f.map((x) => x.index)).toEqual([1, 2, 3, 4, 5]);
+  });
+  it("lets a concrete, different headline pass", async () => {
+    const { genericScenes } = await import("./reel-gate");
+    expect(genericScenes([{ voice: "Posting daily is hard", title: "Hook" }, { voice: "A week of posts takes three minutes", title: "7 posts, 3 minutes" }], [])).toEqual([]);
+  });
+});

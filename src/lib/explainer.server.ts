@@ -37,6 +37,7 @@ import {
   type Theme,
   pickLook,
 } from "@/lib/explainer-layouts.server";
+import { NEUTRAL_LOOKS } from "@/lib/reel-looks";
 import { FONT_CSS } from "@/lib/explainer-font.server";
 import { HINDI_VOICE_RULES, pickVideoLanguage, voiceSpecFor, type SpokenLang } from "@/lib/languages";
 
@@ -693,7 +694,7 @@ ${feedback}Return JSON: {"scenes":[...]}`,
     const needs = LAYOUT_BY_ID.get(sc.layout)?.image;
     if (needs && !sc.imageUrl && !sc.videoUrl) sc.layout = "hook";
   }
-  const look = pickLook(input.item.id, pb?.reel_looks?.length ? pb.reel_looks : undefined);
+  const look = pickLook(input.item.id, pb?.reel_looks?.length ? [...new Set([...pb.reel_looks, ...NEUTRAL_LOOKS])] : undefined);
   for (const sc of scenes) sc.look = look;
   await saveScript(admin, input, scenes);
   return scenes;
@@ -849,7 +850,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
   return {
     timeline: {
       background: "#f5f6fa",
-      ...(music ? { soundtrack: { src: music, effect: "fadeOut", volume: 0.12 } } : {}),
+      ...(music ? { soundtrack: { src: music, effect: "fadeOut", volume: Math.min(0.3, Math.max(0.02, Number(process.env["REEL_MUSIC_VOLUME"]) || 0.07)) } } : {}),
       tracks,
     },
     output: { format: "mp4", size: { width: W, height: H } },

@@ -69,14 +69,59 @@ export { LOOKS, pickLook } from "@/lib/reel-looks";
 export function lookBackground(look: import("@/lib/reel-looks").Look | undefined, T: { primary: string; secondary: string; accent: string }): string | null {
   switch (look) {
     case "ink":
-      return `radial-gradient(circle at 85% 8%, ${T.accent}55 0, transparent 38%), radial-gradient(circle at 5% 95%, ${T.primary}66 0, transparent 42%), linear-gradient(165deg,#0b1020,${T.secondary})`;
+      return `radial-gradient(circle at 85% 8%, ${T.accent}55 0, transparent 38%), radial-gradient(circle at 5% 95%, ${T.primary}66 0, transparent 42%), linear-gradient(165deg,#0b1020,${mixHex(T.secondary, "#0b1020", 0.55)})`;
     case "bold":
       return `linear-gradient(155deg,${T.primary},${T.secondary})`;
     case "sunset":
       return `linear-gradient(160deg,#fff3e0,#ffe0f0 55%,#e6e0ff)`;
+    case "cream":
+      return `radial-gradient(circle at 90% 6%, ${T.accent}33 0, transparent 40%), linear-gradient(170deg,#fffaf0,#fdecd2)`;
+    case "mint":
+      return `radial-gradient(circle at 10% 92%, ${T.primary}22 0, transparent 40%), linear-gradient(165deg,#effbf4,#d6f3e3)`;
+    case "mono":
+      return `radial-gradient(circle at 80% 10%, ${T.accent}44 0, transparent 36%), linear-gradient(180deg,#050505,#15151a)`;
     default:
       return null;
   }
+}
+
+/** Mixes two #hex colours: t=0 gives a, t=1 gives b. Used to keep "dark" backgrounds really dark whatever the brand colour is. */
+export function mixHex(a: string, b: string, t: number): string {
+  const parse = (h: string) => {
+    const x = h.replace("#", "");
+    const full = x.length === 3 ? x.split("").map((c) => c + c).join("") : x;
+    const n = Number.parseInt(full.slice(0, 6), 16);
+    return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [128, 128, 128];
+  };
+  const [r1, g1, b1] = parse(a);
+  const [r2, g2, b2] = parse(b);
+  const m = (u: number, v: number) => Math.round(u + (v - u) * t).toString(16).padStart(2, "0");
+  return `#${m(r1!, r2!)}${m(g1!, g2!)}${m(b1!, b2!)}`;
+}
+
+/**
+ * The background a scene is painted on and whether it is dark. `dark` is worked out from the colours actually painted, never
+ * assumed, so text and logo colour always match the surface (no white on pastel, no dark on dark).
+ */
+export function sceneSurface(layoutId: string, layoutDark: boolean, photoLayout: boolean, T: Theme): { bg: string; dark: boolean } {
+  const lookBg = photoLayout ? null : lookBackground(T.look, T);
+  const avgDark = (a: string, b: string) => (luminance(a) + luminance(b)) / 2 < 0.4;
+  if (layoutId === "cta_end") {
+    return { bg: `linear-gradient(155deg,${T.primary},${T.secondary})`, dark: avgDark(T.primary, T.secondary) };
+  }
+  if (lookBg) {
+    if (T.look === "sunset" || T.look === "cream" || T.look === "mint") return { bg: lookBg, dark: false };
+    if (T.look === "bold") return { bg: lookBg, dark: avgDark(T.primary, T.secondary) };
+    return { bg: lookBg, dark: true };
+  }
+  if (layoutDark) return { bg: `linear-gradient(160deg,${mixHex(T.secondary, "#0b1020", 0.55)},#0b1020)`, dark: true };
+  return { bg: "transparent", dark: false };
+}
+
+/** True when the spoken line says the website's name, so the website may be shown on screen next to it. */
+export function spokenHas(voice: string, website: string): boolean {
+  const host = website.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "").toLowerCase();
+  return host.length > 3 && (voice ?? "").toLowerCase().includes(host);
 }
 
 export const esc = (s: unknown) =>
@@ -187,13 +232,13 @@ body{font-family:'Montserrat',Arial,Helvetica,sans-serif;color:${ink}}
 .prog{position:absolute;left:40px;right:40px;top:18px;display:flex;gap:6px}
 .prog i{flex:1;height:5px;border-radius:3px;background:${line}}
 .prog i.on{background:${T.accent}}
-.body{flex:1;padding:6px 48px 0;display:flex;flex-direction:column;justify-content:center;min-height:0}
-.cap{padding:0 44px ${Math.round(T.H * 0.085)}px;text-align:center;font-weight:800;font-size:${T.H < 1000 ? 33 : 37}px;line-height:1.28;color:${ink}}
+.body{zoom:1.14;flex:1;padding:6px 42px 0;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.cap{padding:0 44px ${Math.round(T.H * 0.085)}px;text-align:center;font-weight:800;font-size:${T.H < 1000 ? 35 : 41}px;line-height:1.28;color:${ink}}
 .cap b{font-weight:800;background:${T.accent};color:${T.onAccent};padding:1px 9px;border-radius:7px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-h1{font-weight:800;font-size:${T.H < 1000 ? 56 : 64}px;line-height:1.1;letter-spacing:-.5px}
+h1{font-weight:800;font-size:${T.H < 1000 ? 62 : 74}px;line-height:1.1;letter-spacing:-.5px}
 h1 em,h2 em{font-style:normal;color:${T.accent}}
-h2{font-weight:800;font-size:${T.H < 1000 ? 42 : 46}px;line-height:1.15}
-.sub{margin-top:16px;font-size:28px;font-weight:600;line-height:1.35;color:${soft}}
+h2{font-weight:800;font-size:${T.H < 1000 ? 46 : 54}px;line-height:1.15}
+.sub{margin-top:18px;font-size:33px;font-weight:600;line-height:1.35;color:${soft}}
 .bar{width:84px;height:8px;border-radius:4px;background:${T.accent};margin:0 0 20px}
 .card{background:${card};border:2px solid ${line};border-radius:28px;padding:26px 28px;box-shadow:0 14px 40px rgba(15,23,42,${dark ? 0 : 0.08})}
 .ic{width:66px;height:66px;border-radius:20px;background:${T.accent};display:flex;align-items:center;justify-content:center;flex:none}
@@ -464,7 +509,7 @@ export const LAYOUTS: Layout[] = [
     dark: true,
     use: "FINAL scene only: call to action with the brand name, a button and the website.",
     ok: () => true,
-    html: (s, T) => `<div class="body" style="justify-content:center">${T.hasLogo ? "" : `<div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div>`}<h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(s.btn ? clip(s.btn, 28) : btnText(T.cta))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
+    html: (s, T) => `<div class="body" style="justify-content:center">${T.hasLogo ? "" : `<div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div>`}<h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(s.btn ? clip(s.btn, 28) : btnText(T.cta))} &rarr;</span></div>${T.website && (!s.btn || spokenHas(s.voice, T.website)) ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
   },
 ];
 
@@ -517,15 +562,7 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
   const titleFallback = /[\u0900-\u097F]/.test(s.voice) ? (s.say ?? "") : s.voice;
   const fields = layout.id === "hook" && !s.title && titleFallback ? { ...s, title: clip(titleFallback, 60) } : s;
   const photoLayout = Boolean(layout.image);
-  const lookBg = photoLayout ? null : lookBackground(T.look, T);
-  const dark = Boolean(layout.dark) || (lookBg !== null && T.look !== "sunset");
-  const bg = lookBg && layout.id !== "cta_end"
-    ? lookBg
-    : dark
-      ? layout.id === "cta_end"
-        ? `linear-gradient(155deg,${T.primary},${T.secondary})`
-        : `linear-gradient(160deg,${T.secondary},#0b1020)`
-      : lookBg ?? "transparent";
+  const { bg, dark } = sceneSurface(layout.id, Boolean(layout.dark), photoLayout, T);
   // no progress strip across the top of the reel
   const prog = "";
   void total; void index;

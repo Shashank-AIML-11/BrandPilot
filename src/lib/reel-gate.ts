@@ -20,7 +20,17 @@ const GENERIC_RES: RegExp[] = [
   /in today'?s (?:digital|fast[- ]paced|competitive)/i,
   /all[- ]in[- ]one (?:solution|platform)/i,
   /\bgrow your (?:brand|business)\b/i,
+  /engage your audience/i,
+  /\bimagine (?:vibrant|a world|stunning|your brand|the possibilities)/i,
+  /\bjoin (?:us|\w+(?: \w+)?) today\b/i,
+  /focus on (?:running|growing) your (?:business|brand)/i,
+  /\b(?:unleash|elevate|empower|leverage|cutting[- ]edge|next[- ]level|to new heights|take it to the next|look no further)\b/i,
+  /\bdon'?t miss out\b/i,
+  /\bin a world where\b/i,
+  /\bready to (?:get started|transform|take)\b/i,
 ];
+
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
 
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean);
 const txt = (v: unknown) => String(v ?? "").replace(/\*+/g, "").trim();
@@ -45,6 +55,15 @@ export function genericScenes(scenes: GateScene[], brandWords: string[] = []): G
     if (hit) {
       out.push({ index: i, why: `uses a stock phrase ("${(all.match(hit)?.[0] ?? "").slice(0, 40)}")` });
       return;
+    }
+    if (i > 0) {
+      // the on-screen headline must add something; if it only repeats the caption, the viewer reads the same words twice
+      const t = norm(txt(sc.title));
+      const v = new Set(norm(voice));
+      if (t.length >= 4 && t.filter((w) => v.has(w)).length / t.length >= 0.85) {
+        out.push({ index: i, why: "the headline only repeats the spoken line; give it a different fact, number or label" });
+        return;
+      }
     }
     if (i === 0 && words(voice).length > 10) {
       out.push({ index: i, why: "the hook is too long; it must be 8 words or fewer" });

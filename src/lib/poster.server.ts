@@ -6,6 +6,7 @@
  * so posts look designed by a person instead of drawn by one model in one go.
  * If anything fails the caller keeps the plain photo, so generation never breaks.
  */
+import { imageSize } from "@/lib/image-size";
 import { POPPINS_400, POPPINS_600, POPPINS_800 } from "@/lib/poster-fonts";
 import { POPPINS_400_TTF, POPPINS_600_TTF, POPPINS_800_TTF } from "@/lib/poster-fonts-ttf";
 
@@ -31,14 +32,6 @@ type Child = Node | string | null | false | undefined;
 /** The embedded Poppins subset has no rupee sign (it drew an empty box), so poster text spells it "Rs."; quote marks wrapped around a phrase are dropped. */
 function tidyText(t: string): string {
   return t.replace(/₹\s?/g, "Rs. ").replace(/(^|\s|•\s)['‘]([^'‘’]+)['’](?=\s|$|[.!?,:;])/g, "$1$2");
-}
-/** Width and height of a PNG logo, or null for any other format. */
-function pngSize(bytes: Uint8Array): { w: number; h: number } | null {
-  if (bytes.length < 24 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) return null;
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const w = dv.getUint32(16);
-  const hh = dv.getUint32(20);
-  return w > 0 && hh > 0 ? { w, h: hh } : null;
 }
 
 const h = (type: string, style: Record<string, unknown>, ...children: Child[]): Node => ({
@@ -209,10 +202,11 @@ function pill(text: string, bg: string, size: number): Node {
 /** Logo (when uploaded) and the brand name, always both visible. */
 function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?: string): Node {
   // A wide logo is already the brand's wordmark: show it larger and do not repeat the name beside it.
-  const dims = brand.logo ? pngSize(brand.logo.bytes) : null;
-  if (brand.logo && dims && dims.w / dims.h >= 2.2) {
+  const dims = brand.logo ? imageSize(brand.logo.bytes) : null;
+  if (brand.logo && (!dims || dims.w / dims.h >= 2.2)) {
+    const ratio = dims ? dims.w / dims.h : 4;
     const mh = Math.round(height * 1.5);
-    const mw = Math.min(Math.round(mh * (dims.w / dims.h)), Math.round(height * 6.5));
+    const mw = Math.min(Math.round(mh * ratio), Math.round(height * 6.5));
     const mark = img(dataUri(brand.logo.bytes, brand.logo.mime), { width: mw, height: mh, objectFit: "contain" }, { width: mw, height: mh });
     if (!chipBg) return h("div", { alignItems: "center" }, mark);
     return h("div", { alignItems: "center", alignSelf: "flex-start", backgroundColor: chipBg, padding: `${height * 0.22}px ${height * 0.5}px`, borderRadius: 18 }, mark);
@@ -751,7 +745,7 @@ function buildSlide(
   const hi = style === "light" ? primary : accent;
   const dotOn = style === "light" ? primary : accent;
   const dotOff = style === "light" ? "#cbd5e1" : "#ffffff44";
-  const root = { width: W, height: H, fontFamily: "Poppins", position: "relative", overflow: "hidden", flexDirection: "column", padding: pad, backgroundColor: bg } as const;
+  const root = { width: W, height: H, fontFamily: "Poppins", position: "relative", overflow: "hidden", flexDirection: "column", padding: pad, backgroundColor: bg, ...(style === "light" ? {} : { backgroundImage: `linear-gradient(155deg, ${bg} 0%, ${style === "bold" ? secondary : primary} 140%)` }) } as const;
 
   const head = (size: number) => headlineNode(slide.headline, size, fg, hi, inner);
   const subline = (size: number) =>
@@ -780,10 +774,34 @@ function buildSlide(
       bottomRow);
   }
 
+  // Middle slides rotate through three looks so a carousel does not read as one repeated card.
+  const num = String(index + 1).padStart(2, "0");
+  const variant = (index - 1) % 3;
+  const hsize = slide.headline.length > 46 ? 66 : 80;
+  if (variant === 0) {
+    // giant ghost number behind the headline
+    return h("div", { ...root }, decor, topRow,
+      h("div", { position: "absolute", left: pad - 10, top: H * 0.2, fontSize: 560, fontWeight: 800, color: hi, opacity: style === "light" ? 0.12 : 0.2, lineHeight: 1 }, num),
+      h("div", { flexGrow: 1, flexDirection: "column", justifyContent: "flex-end", paddingBottom: 40 },
+        head(hsize + 8), subline(38)),
+      bottomRow);
+  }
+  if (variant === 1) {
+    // colour block on top carrying the number, text below
+    const blockBg = style === "light" ? primary : accent;
+    return h("div", { ...root, padding: 0 },
+      h("div", { width: W, height: Math.round(H * 0.4), backgroundColor: blockBg, padding: pad, flexDirection: "column", justifyContent: "space-between" },
+        h("div", { width: inner, justifyContent: "space-between", alignItems: "center" }, logoNode(brand, 58, onColor(blockBg)), h("div", { fontSize: 32, fontWeight: 600, color: onColor(blockBg) }, `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`)),
+        h("div", { fontSize: 230, fontWeight: 800, color: onColor(blockBg), lineHeight: 0.9 }, num)),
+      h("div", { flexGrow: 1, flexDirection: "column", justifyContent: "center", padding: `0 ${pad}px` },
+        head(hsize), subline(38)),
+      h("div", { padding: `0 ${pad}px ${pad * 0.7}px` }, bottomRow));
+  }
+  // centred statement with a ringed number
   return h("div", { ...root }, decor, topRow,
-    h("div", { flexGrow: 1, flexDirection: "column", justifyContent: "center" },
-      h("div", { width: 120, height: 12, backgroundColor: hi, borderRadius: 8, marginBottom: 36 }),
-      head(slide.headline.length > 46 ? 68 : 82), subline(40)),
+    h("div", { flexGrow: 1, flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center" },
+      h("div", { width: 150, height: 150, borderRadius: 9999, border: `10px solid ${hi}`, alignItems: "center", justifyContent: "center", marginBottom: 48, fontSize: 64, fontWeight: 800, color: hi }, num),
+      head(hsize), subline(38)),
     bottomRow);
 }
 

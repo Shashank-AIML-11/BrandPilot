@@ -50,7 +50,7 @@ export async function protectTextZone(photo: Uint8Array, w: number, h: number): 
     const { mean, bright } = lumaStats(small.pixels, small.width, small.height, Math.round(small.height * 0.38));
     const a = scrimStrength(mean, bright);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050a14" stop-opacity="${(a * 0.3).toFixed(2)}"/><stop offset="0.3" stop-color="#050a14" stop-opacity="${(a * 0.45).toFixed(2)}"/><stop offset="0.5" stop-color="#050a14" stop-opacity="${(a * 0.85).toFixed(2)}"/><stop offset="1" stop-color="#050a14" stop-opacity="${a.toFixed(2)}"/></linearGradient></defs><image href="${href}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`;
-    return new Resvg(svg, { fitTo: { mode: "width", value: w } }).render().asPng();
+    return new Resvg(svg, { fitTo: { mode: "width", value: w }, font: { loadSystemFonts: false } }).render().asPng();
   } catch (error) {
     console.error("[poster] could not shade the photo for readability", error instanceof Error ? error.message : error);
     return photo;

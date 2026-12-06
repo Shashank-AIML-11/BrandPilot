@@ -222,8 +222,8 @@ async function designPoster(
         seed: `${item.id}`,
         onFallback: (e, recovered) => {
           fellBack = recovered
-            ? `designed (${e instanceof Error ? e.message : String(e)})`.slice(0, 200)
-            : `designed (basic layout; main layout failed: ${e instanceof Error ? e.message : String(e)})`.slice(0, 200);
+            ? `designed (${e instanceof Error ? e.message : String(e)})`.slice(0, 480)
+            : `designed (basic layout; main layout failed: ${e instanceof Error ? e.message : String(e)})`.slice(0, 480);
         },
       });
     // Art director: a vision model looks at the finished poster; unreadable text gets one or two redos with a safer layout.

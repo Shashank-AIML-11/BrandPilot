@@ -108,12 +108,24 @@ export function fallbackCta(brand: { website?: string | null; whatsapp?: string 
   return options[h % options.length]!;
 }
 
+/** Error text for the design note: message, the first stack lines, memory use and Node version, so a crash on the server can be traced. */
+export function describeError(e: unknown): string {
+  const err = e instanceof Error ? e : new Error(String(e));
+  const stack = (err.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim().replace(/^at\s+/, "").slice(0, 70)).join(" | ");
+  const mb = Math.round(process.memoryUsage().rss / 1e6);
+  return `${err.message.slice(0, 120)} [rss ${mb}MB, node ${process.version}] ${stack}`;
+}
+
 export function posterCopyFor(
   item: { id?: string | null; title?: string | null; summary?: string | null; image_prompt?: string | null },
   brand: { website?: string | null; whatsapp?: string | null },
 ): PosterCopy {
   const host = contactLine(brand);
-  const visit = fallbackCta(brand, String(item.id ?? item.title ?? ""), host);
+  const seedKey = String(item.id ?? item.title ?? "");
+  const visit = fallbackCta(brand, seedKey, host);
+  // The writer likes "Message us on WhatsApp"; it may stay on about one post in three so the button is not the same everywhere.
+  const hashKey = [...seedKey].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 5);
+  const varied = (cta: string) => (/whatsapp/i.test(cta) && hashKey % 3 !== 0 ? fallbackCta({ website: brand.website ?? "" }, seedKey, host) : cta);
   // The writer sometimes copies the template labels ("POINT 1:", "HEADLINE:", "CTA:") onto the poster. They are
   // instructions, not copy, so they are removed before the words are counted.
   const clip = (t: string, words: number) => {
@@ -152,7 +164,7 @@ export function posterCopyFor(
       headline: unlabel(weak && String(item.title ?? "").trim() ? clip(String(item.title), 9) : first),
       points,
       subline: "",
-      cta: clip(cta, 5) || visit,
+      cta: varied(clip(cta, 5) || visit),
     };
   }
   const sentence = String(item.summary ?? "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s/)[0] ?? "";
@@ -160,7 +172,7 @@ export function posterCopyFor(
     headline: clip(String(item.title ?? ""), 9),
     points: [],
     subline: sentence.length > 118 ? `${sentence.slice(0, 115).replace(/\s+\S*$/, "")}…` : sentence,
-    cta: visit,
+    cta: varied(visit),
   };
 }
 
@@ -591,14 +603,14 @@ export async function composePoster(opts: {
       if ((!withLogo && !opts.brand.logo) || (!withPhoto && !opts.photo)) continue;
       try {
         const out = await draw(withLogo, withPhoto);
-        opts.onFallback?.(new Error(`retry worked (${label}); first failure: ${error instanceof Error ? error.message : String(error)}`), true);
+        opts.onFallback?.(new Error(`retry worked (${label}); first failure: ${describeError(error)}`), true);
         return out;
       } catch { /* try the next variant */ }
     }
     // The layout engine failed on this server. Draw a simpler poster with no layout engine at all
     // (text as outlines), so a post is never left without its headline.
     console.error("[poster] layout engine failed in every variant, drawing the basic poster");
-    opts.onFallback?.(error);
+    opts.onFallback?.(new Error(describeError(error)));
     return composePosterBasic(opts);
   }
 }
@@ -645,17 +657,31 @@ export async function composePosterBasic(opts: { photo: Uint8Array | null; copy:
     y += 12;
     parts.push(`<rect x="${pad}" y="${y}" rx="${ctaH / 2}" width="${ctaW}" height="${ctaH}" fill="${accent}"/>${text(f[800], cta, pad + ctaSize, y + ctaH / 2 + ctaSize * 0.36, ctaSize, onColor(accent))}`);
   }
-  let nameX = pad;
+  // Logo: crop dead margins and show it big as the brand's wordmark. The brand name is only written out when there is no logo.
   let logoSvg = "";
+  let nameSvg = "";
   if (opts.brand.logo && opts.brand.logo.mime !== "image/svg+xml") {
-    logoSvg = `<image x="${pad}" y="${pad}" height="64" width="64" preserveAspectRatio="xMinYMid meet" href="${dataUri(opts.brand.logo.bytes, opts.brand.logo.mime)}"/>`;
-    nameX = pad + 80;
+    const lb = trimLogo(opts.brand.logo.bytes);
+    const dims = imageSize(lb);
+    const ratio = dims ? Math.max(0.5, dims.w / dims.h) : 3;
+    const lh = Math.round(w * 0.11);
+    const lw = Math.min(Math.round(lh * ratio), Math.round(inner * 0.62));
+    const lhFit = Math.round(lw / ratio);
+    logoSvg = `<image x="${pad}" y="${pad}" height="${lhFit}" width="${lw}" preserveAspectRatio="xMinYMid meet" href="${dataUri(lb, opts.brand.logo.mime)}"/>`;
+  } else {
+    nameSvg = text(f[800], opts.brand.name.slice(0, 24), pad, pad + 56, 52, "#ffffff");
   }
-  const bg = opts.photo
-    ? `<image x="0" y="0" width="${w}" height="${hh}" preserveAspectRatio="xMidYMid slice" href="${dataUri(opts.photo)}"/>`
+  // Darken the photo behind the text by what this particular photo needs.
+  let photoBytes = opts.photo;
+  if (photoBytes) {
+    try { photoBytes = await protectTextZone(photoBytes, w, hh); } catch { /* keep the plain photo */ }
+  }
+  const bg = photoBytes
+    ? `<image x="0" y="0" width="${w}" height="${hh}" preserveAspectRatio="xMidYMid slice" href="${dataUri(photoBytes)}"/>`
     : `<rect width="${w}" height="${hh}" fill="url(#bgd)"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}"><defs><linearGradient id="bgd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${primary}"/><stop offset="1" stop-color="${secondary}"/></linearGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#050816" stop-opacity="0"/><stop offset="1" stop-color="#050816" stop-opacity="0.88"/></linearGradient><linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050816" stop-opacity="0.55"/><stop offset="0.18" stop-color="#050816" stop-opacity="0"/></linearGradient></defs>${bg}<rect width="${w}" height="${hh}" fill="url(#fade)"/><rect width="${w}" height="${hh}" fill="url(#top)"/>${logoSvg}${text(f[800], opts.brand.name.slice(0, 24), nameX, pad + 44, 36, "#ffffff")}${parts.join("")}</svg>`;
-  return new Resvg(svg, { fitTo: { mode: "width", value: w } }).render().asPng();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}"><defs><linearGradient id="bgd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${primary}"/><stop offset="1" stop-color="${secondary}"/></linearGradient><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#050816" stop-opacity="0"/><stop offset="1" stop-color="#050816" stop-opacity="0.88"/></linearGradient><linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050816" stop-opacity="0.55"/><stop offset="0.18" stop-color="#050816" stop-opacity="0"/></linearGradient></defs>${bg}<rect width="${w}" height="${hh}" fill="url(#fade)"/><rect width="${w}" height="${hh}" fill="url(#top)"/>${logoSvg}${nameSvg}${parts.join("")}</svg>`;
+  // Text is drawn as outlines, so no system fonts are needed (scanning them is slow on a cold start).
+  return new Resvg(svg, { fitTo: { mode: "width", value: w }, font: { loadSystemFonts: false } }).render().asPng();
 }
 
 type SatoriFont = { name: string; data: Buffer; weight: 400 | 600 | 800; style: "normal" };
@@ -669,6 +695,7 @@ let renderChain: Promise<unknown> = Promise.resolve();
 function renderPng(tree: Node, w: number, hgt: number, fonts: SatoriFont[]): Promise<Uint8Array> {
   const run = async () => {
     const satoriMod = await import("satori/wasm");
+    // A fresh engine for every render, on purpose: the pure-JS layout engine aborts ("Aborted()") when it is reused.
     const initYoga = (await import("yoga-wasm-web/asm")).default;
     satoriMod.init(initYoga() as never);
     const svg = await satoriMod.default(tree as never, { width: w, height: hgt, fonts });

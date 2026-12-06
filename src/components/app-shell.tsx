@@ -354,7 +354,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               autoGenerateOn ? "text-emerald-400" : "text-muted-foreground",
             )}
           >
-            {!adminAutoGenerate ? "LOCKED" : autoGenerateOn ? "ON" : "OFF"}
+            {autoGenerateOn ? "ON" : "OFF"}
           </span>
         </span>
       </label>
@@ -383,7 +383,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               autopostOn ? "text-emerald-400" : autopostPending ? "text-amber-400" : "text-muted-foreground",
             )}
           >
-            {automation?.autopost === false ? "LOCKED" : autopostOn ? "ON" : autopostPending ? "Confirm" : "OFF"}
+            {autopostOn ? "ON" : autopostPending ? "Confirm" : "OFF"}
           </span>
         </span>
       </label>

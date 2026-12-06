@@ -147,7 +147,6 @@ function AdminPage() {
     <div className="space-y-4">
       <Tabs defaultValue="dashboard">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-lg font-bold">Admin Portal</h1>
           <TabsList className="h-auto flex-wrap">
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
             <TabsTrigger value="subscribers">Subscribers</TabsTrigger>

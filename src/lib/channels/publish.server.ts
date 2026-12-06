@@ -14,7 +14,10 @@ export async function publishItemToChannels(
 
   // Posting is a paid feature: refuse once the 30-day plan has lapsed.
   const { getGenerationEntitlement } = await import("@/lib/generation-entitlements");
-  await getGenerationEntitlement(supabaseAdmin, userId);
+  const entitlement = await getGenerationEntitlement(supabaseAdmin, userId);
+  if (entitlement.oneTimePass?.free) {
+    throw new Error("Your free week cannot be posted from LOVIZA. Download your content, or choose a plan to post.");
+  }
 
   const { data } = await supabaseAdmin
     .from("content_items")

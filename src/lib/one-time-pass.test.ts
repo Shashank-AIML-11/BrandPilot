@@ -32,8 +32,26 @@ describe("one-time pass entitlement", () => {
     const e = await getGenerationEntitlement(db, "u1");
     expect(e.plan.autoPost).toBe(false);
     expect(e.plan.name).toBe("One-time week");
-    expect(e.oneTimePass).toEqual({ id: "p1", expiresAt: future, usedAt: null });
+    expect(e.oneTimePass).toEqual({ id: "p1", expiresAt: future, usedAt: null, free: false });
     expect(e.isRoot).toBe(false);
+  });
+
+  it("a free week (amount 0) is flagged free so it cannot post", async () => {
+    const db = fakeClient({
+      profiles: [{ email: "a@b.c" }],
+      one_time_passes: [{ id: "p2", expires_at: future, used_at: null, amount_paise: 0 }],
+    });
+    const e = await getGenerationEntitlement(db, "u1");
+    expect(e.oneTimePass?.free).toBe(true);
+  });
+
+  it("a paid pass is not flagged free", async () => {
+    const db = fakeClient({
+      profiles: [{ email: "a@b.c" }],
+      one_time_passes: [{ id: "p3", expires_at: future, used_at: null, amount_paise: 50000 }],
+    });
+    const e = await getGenerationEntitlement(db, "u1");
+    expect(e.oneTimePass?.free).toBe(false);
   });
 
   it("a used pass is still returned, flagged as used", async () => {

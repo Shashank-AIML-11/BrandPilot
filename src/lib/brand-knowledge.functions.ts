@@ -32,6 +32,8 @@ export const scanBrandWebsite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { url: string; brandId?: string }) => input)
   .handler(async ({ data, context }) => {
+    // Paid feature: refuses when there is no plan (or valid one-time pass).
+    await (await import("@/lib/generation-entitlements")).getGenerationEntitlement(context.supabase, context.userId);
     const { suggestProfileFromWebsite, saveWebsiteKnowledge } = await import("@/lib/brand-knowledge.server");
     const { suggestion, scan } = await suggestProfileFromWebsite(String(data.url ?? ""));
 
@@ -162,6 +164,8 @@ export const syncBrandKnowledge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { brandId?: string }) => input ?? {})
   .handler(async ({ data, context }) => {
+    // Paid feature: refuses when there is no plan (or valid one-time pass).
+    await (await import("@/lib/generation-entitlements")).getGenerationEntitlement(context.supabase, context.userId);
     const { supabaseAdmin, brand } = await loadOwnBrand(context.userId, data.brandId);
     if (!brand) return { changed: false, remaining: 0, failed: 0 };
     const { syncBrandKnowledge: sync } = await import("@/lib/brand-knowledge.server");

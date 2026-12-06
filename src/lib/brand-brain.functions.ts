@@ -11,6 +11,8 @@ export const refreshBrandPlaybook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ brandId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    // Paid feature: refuses when there is no plan (or valid one-time pass).
+    await (await import("@/lib/generation-entitlements")).getGenerationEntitlement(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadBrand } = await import("@/lib/brand.server");
     const { ensurePlaybook } = await import("@/lib/playbook.server");
@@ -34,6 +36,8 @@ export const fillBrandStockLibrary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ brandId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    // Paid feature: refuses when there is no plan (or valid one-time pass).
+    await (await import("@/lib/generation-entitlements")).getGenerationEntitlement(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadBrand } = await import("@/lib/brand.server");
     const brand = await loadBrand(supabaseAdmin, context.userId, data.brandId);

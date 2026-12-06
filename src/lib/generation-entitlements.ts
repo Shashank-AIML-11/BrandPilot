@@ -15,7 +15,7 @@ export interface GenerationEntitlement {
    * generation for the current week, no autoposting. `usedAt` is set once that
    * generation has been started.
    */
-  oneTimePass?: { id: string; expiresAt: string; usedAt: string | null };
+  oneTimePass?: { id: string; expiresAt: string; usedAt: string | null; /** A free week granted by LOVIZA: it can generate but not post. */ free?: boolean };
 }
 
 export const PLAN_EXPIRED_MESSAGE = "Your plan has expired. Renew to continue.";
@@ -41,11 +41,11 @@ type LooseClient = SupabaseClient<any, "public", any>; // eslint-disable-line @t
 export async function activeOneTimePass(
   supabase: unknown,
   userId: string,
-): Promise<{ id: string; expiresAt: string; usedAt: string | null } | null> {
+): Promise<{ id: string; expiresAt: string; usedAt: string | null; free?: boolean } | null> {
   try {
     const { data } = await (supabase as LooseClient)
       .from("one_time_passes")
-      .select("id, expires_at, used_at")
+      .select("id, expires_at, used_at, amount_paise")
       .eq("user_id", userId)
       .eq("status", "paid")
       .gt("expires_at", new Date().toISOString())
@@ -53,7 +53,7 @@ export async function activeOneTimePass(
       .limit(1)
       .maybeSingle();
     if (!data) return null;
-    return { id: data.id, expiresAt: data.expires_at, usedAt: data.used_at ?? null };
+    return { id: data.id, expiresAt: data.expires_at, usedAt: data.used_at ?? null, free: data.amount_paise === 0 };
   } catch {
     return null;
   }
@@ -63,7 +63,7 @@ export async function activeOneTimePass(
  * A free week an admin granted to this email (Admin > Leads). The first time the person asks to generate, the grant
  * becomes a normal one-time pass (one generation, no autoposting). Returns null when there is none. Never throws.
  */
-export async function claimFreeWeek(userId: string, email: string): Promise<{ id: string; expiresAt: string; usedAt: string | null } | null> {
+export async function claimFreeWeek(userId: string, email: string): Promise<{ id: string; expiresAt: string; usedAt: string | null; free?: boolean } | null> {
   const mail = email.trim().toLowerCase();
   if (!mail) return null;
   try {
@@ -87,7 +87,7 @@ export async function claimFreeWeek(userId: string, email: string): Promise<{ id
       .select("id, expires_at, used_at")
       .maybeSingle();
     if (error || !pass) return null;
-    return { id: pass.id, expiresAt: pass.expires_at, usedAt: pass.used_at ?? null };
+    return { id: pass.id, expiresAt: pass.expires_at, usedAt: pass.used_at ?? null, free: true };
   } catch (error) {
     console.error("[free-week] could not claim", error);
     return null;

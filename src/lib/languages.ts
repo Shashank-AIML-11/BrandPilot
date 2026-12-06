@@ -37,15 +37,23 @@ export function multiLangEnabled(): boolean {
   return (process.env["VIDEO_MULTILANG"] ?? "on").trim().toLowerCase() !== "off";
 }
 
-/** The language one reel is spoken in: English unless the brand's audience speaks Hindi, then it alternates. */
-export function pickVideoLanguage(brandLanguages: string | null | undefined, seed: string): SpokenLang {
+const VIDEO_SLOTS = ["instagram_reel", "product_service_video", "youtube_short", "tiktok_video"];
+
+/**
+ * The language one reel is spoken in: English unless the brand's audience speaks Hindi, then it alternates.
+ * Alternation runs across the week's video types (not by calendar day), so one week always holds both languages,
+ * and the starting language flips from week to week.
+ */
+export function pickVideoLanguage(brandLanguages: string | null | undefined, seed: string, type?: string | null): SpokenLang {
   if (!multiLangEnabled()) return "en";
   const langs = spokenLanguagesOf(brandLanguages);
   if (!langs.includes("hi")) return "en";
   if (!langs.includes("en")) return "hi"; // Hindi only
-  // a date seed alternates by day, so a week with two video days always has one of each
   const day = /^\d{4}-\d{2}-\d{2}$/.test(seed) ? Math.floor(new Date(`${seed}T12:00:00Z`).getTime() / 86_400_000) : hash(seed);
-  return day % 2 === 0 ? "hi" : "en";
+  const slot = VIDEO_SLOTS.indexOf(String(type ?? ""));
+  if (slot < 0) return day % 2 === 0 ? "hi" : "en";
+  const week = /^\d{4}-\d{2}-\d{2}$/.test(seed) ? Math.floor((day + 3) / 7) : 0; // weeks start on Monday
+  return (slot + week) % 2 === 0 ? "hi" : "en";
 }
 
 /** Voice choices a brand can pick in its Brand Profile (empty = the app-wide default voice). */

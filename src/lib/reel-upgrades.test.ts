@@ -26,3 +26,17 @@ describe("reel upgrades", () => {
     expect(l.ok({ ...s, items: s.items.slice(0, 2) })).toBe(false);
   });
 });
+
+describe("variedEnding", () => {
+  it("does not end every reel the same way", async () => {
+    const { variedEnding } = await import("./explainer.server");
+    const base = [{ layout: "hook" }, { layout: "statement" }, { layout: "cta_end" }] as never[];
+    const ends = new Set(Array.from({ length: 24 }, (_, i) => (variedEnding(base, { brandName: "Loviza", website: "https://loviza.click", item: { id: `item-${i}`, title: "Weekly posting plan" } }) as Array<{ voice: string }>)[2]!.voice));
+    expect(ends.size).toBeGreaterThanOrEqual(4);
+  });
+  it("leaves Hindi closing scenes alone", async () => {
+    const { variedEnding } = await import("./explainer.server");
+    const list = [{ layout: "hook", lang: "hi" }, { layout: "statement" }, { layout: "cta_end" }] as never[];
+    expect(variedEnding(list, { brandName: "Loviza", item: { id: "a" } })).toBe(list);
+  });
+});

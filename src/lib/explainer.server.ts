@@ -217,6 +217,34 @@ export function withCommentEnding(list: ExplainerScene[], input: { brandName: st
   return out;
 }
 
+/** Ending styles. Each is one complete spoken line plus the button, so reels of one brand do not all end the same way. */
+const ENDINGS: Array<(brand: string, site: string, kw: string) => { voice: string; title: string; sub: string; btn: string }> = [
+  (b, _s, kw) => ({ voice: `Comment ${kw} and we will send you the details.`, title: `Comment **${kw}**`, sub: `We reply to every comment`, btn: `Comment ${kw}` }),
+  (b) => ({ voice: `Save this reel so you can find it when you need it.`, title: `**Save** this for later`, sub: `From ${b}`, btn: `Save this reel` }),
+  (b) => ({ voice: `Send this to someone who needs it today.`, title: `**Share** with a friend`, sub: `They will thank you`, btn: `Send to a friend` }),
+  (b, site) => ({ voice: site ? `See it for yourself at ${site.replace(/^https?:\/\//, "").replace(/\/.*$/, "")}.` : `See it for yourself, link in our bio.`, title: `See it **yourself**`, sub: site ? site.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : "Link in bio", btn: site ? "Visit our website" : "Link in bio" }),
+  (b) => ({ voice: `Follow ${b} for one useful idea every week.`, title: `Follow **${b}**`, sub: `One useful idea every week`, btn: `Follow` }),
+  () => ({ voice: `Which one would you try first? Tell us in the comments.`, title: `Which one is **yours**?`, sub: `Tell us in the comments`, btn: `Tell us below` }),
+];
+
+/**
+ * Closing scene for English reels: one of several different calls to action, chosen from the item id so the reels of a
+ * brand end in different ways. The comment keyword comes from the reel's own topic. Hindi reels keep the closing scene
+ * the writer made in Hindi.
+ */
+export function variedEnding(list: ExplainerScene[], input: { brandName: string; website?: string | null; item: { id: string; title?: string | null } }): ExplainerScene[] {
+  if (list.length < 3 || list[0]?.lang === "hi") return list;
+  let h = 0;
+  for (const ch of input.item.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const topic = (input.item.title ?? "").split(/\s+/).map((w) => w.replace(/[^A-Za-z0-9]/g, "")).find((w) => w.length >= 4 && !/^(this|that|with|your|from|what|when|best|how|why)$/i.test(w));
+  const kw = (topic ?? input.brandName.split(/\s+/)[0] ?? "").toUpperCase().slice(0, 10);
+  if (kw.length < 3) return list;
+  const pick = ENDINGS[h % ENDINGS.length]!(input.brandName, input.website ?? "", kw);
+  const out = [...list];
+  out[out.length - 1] = { ...out[out.length - 1]!, layout: "cta_end", ...pick };
+  return out;
+}
+
 /** Drops the longest middle scenes until the spoken words fit the time limit. Keeps first and last. */
 function fitToBudget(list: ExplainerScene[]): ExplainerScene[] {
   const out = [...list];
@@ -554,7 +582,7 @@ ${feedback}Return JSON: {"scenes":[...]}`,
     console.error("[explainer] scene writer failed, using plain script:", error);
   }
 
-  scenes = withCommentEnding(scenes, input);
+  scenes = variedEnding(scenes, input);
 
   const imagesOff = (process.env["EXPLAINER_IMAGES"] ?? "on").toLowerCase() === "off";
   try {

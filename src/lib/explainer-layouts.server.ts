@@ -242,7 +242,7 @@ export const LAYOUTS: Layout[] = [
     id: "brand_intro",
     use: "Introduce the brand: big name, then the tagline in sub. Use as scene 2 after a hook, or scene 1.",
     ok: (s) => Boolean(s.title),
-    html: (s, T) => `<div class="body" style="align-items:center;text-align:center"><div class="bar" style="margin:0 auto 24px"></div><h1>${esc(T.brand)}</h1>${s.sub || s.title ? `<div class="sub">${esc(clip(s.sub || s.title, 110))}</div>` : ""}</div>`,
+    html: (s, T) => `<div class="body" style="align-items:center;text-align:center"><div class="bar" style="margin:0 auto 24px"></div>${T.hasLogo ? `<h1>${emph(s.title || s.sub)}</h1>${s.title && s.sub ? `<div class="sub">${esc(clip(plain(s.sub), 110))}</div>` : ""}` : `<h1>${esc(T.brand)}</h1>${s.sub || s.title ? `<div class="sub">${esc(clip(s.sub || s.title, 110))}</div>` : ""}`}</div>`,
   },
   {
     id: "statement",
@@ -416,7 +416,7 @@ export const LAYOUTS: Layout[] = [
     dark: true,
     use: "FINAL scene only: call to action with the brand name, a button and the website.",
     ok: () => true,
-    html: (s, T) => `<div class="body" style="justify-content:center"><div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div><h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(s.btn ? clip(s.btn, 28) : btnText(T.cta))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
+    html: (s, T) => `<div class="body" style="justify-content:center">${T.hasLogo ? "" : `<div class="chip" style="align-self:flex-start;margin-bottom:26px">${esc(T.brand)}</div>`}<h1>${emph(s.title || T.cta)}</h1>${s.sub ? `<div class="sub">${esc(clip(s.sub, 100))}</div>` : ""}<div style="margin-top:40px"><span class="btn">${esc(s.btn ? clip(s.btn, 28) : btnText(T.cta))} &rarr;</span></div>${T.website ? `<div class="sub" style="margin-top:22px;font-weight:700">${esc(T.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>` : ""}</div>`,
   },
 ];
 

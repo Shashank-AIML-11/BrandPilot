@@ -32,7 +32,7 @@ async function explainerInputFor(
     const { data } = await admin.storage.from("content-media").createSignedUrl(logoPath, 60 * 60 * 6);
     logoUrl = data?.signedUrl ?? null;
   }
-  const language = (await import("@/lib/languages")).pickVideoLanguage(String(brand?.["languages"] ?? ""), item.scheduled_date ?? item.id);
+  const language = (await import("@/lib/languages")).pickVideoLanguage(String(brand?.["languages"] ?? ""), item.scheduled_date ?? item.id, (item as { type?: string }).type);
   try {
     const { data } = await admin.from("content_items").select("style_meta" as never).eq("id", item.id).maybeSingle();
     const meta = ((data as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
@@ -715,7 +715,7 @@ export async function processVideoQueue(admin: AdminClient, userId?: string) {
               const meta = ((m as unknown as { style_meta?: Record<string, unknown> | null } | null)?.style_meta ?? {}) as Record<string, unknown>;
               if (!meta["presenter_failed"]) {
                 const { pickVideoLanguage } = await import("@/lib/languages");
-                const language = pickVideoLanguage(String((brand as Record<string, unknown> | null)?.["languages"] ?? ""), item.scheduled_date ?? item.id);
+                const language = pickVideoLanguage(String((brand as Record<string, unknown> | null)?.["languages"] ?? ""), item.scheduled_date ?? item.id, (item as { type?: string }).type);
                 const plan = await pres.writePresenterPlan(brand, { title: item.title, summary: item.summary, video_script: item.video_script }, language);
                 const hgId = await pres.submitPresenter(plan, (brand as Record<string, unknown> | null)?.["brand_colors"] as { secondary?: string; primary?: string } | null);
                 await admin.from("content_items").update({ style_meta: { ...meta, presenter: plan, voice_language: language } } as never).eq("id", item.id);

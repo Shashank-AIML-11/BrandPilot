@@ -203,26 +203,58 @@ async function designPoster(
       }
     }
     let fellBack = "";
-    const designed = await composePoster({
-      photo,
-      template,
-      framed: !!photo && OWN_PHOTOS.has(photo),
-      copy: posterCopyFor(item, { website: String(brand?.["website"] ?? ""), whatsapp: String(brand?.["whatsapp_number"] ?? "") }),
-      brand: {
-        name: String(brand?.["business_name"] ?? ""),
-        website: String(brand?.["website"] ?? ""),
-        whatsapp: String(brand?.["whatsapp_number"] ?? ""),
-        logo,
-        colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
-      },
-      aspect,
-      seed: `${item.id}`,
-      onFallback: (e, recovered) => {
-        fellBack = recovered
-          ? `designed (${e instanceof Error ? e.message : String(e)})`.slice(0, 200)
-          : `designed (basic layout; main layout failed: ${e instanceof Error ? e.message : String(e)})`.slice(0, 200);
-      },
-    });
+    const posterCopy = posterCopyFor(item, { website: String(brand?.["website"] ?? ""), whatsapp: String(brand?.["whatsapp_number"] ?? "") });
+    const framed = !!photo && OWN_PHOTOS.has(photo);
+    const render = (tpl: string | null) =>
+      composePoster({
+        photo,
+        template: tpl,
+        framed,
+        copy: posterCopy,
+        brand: {
+          name: String(brand?.["business_name"] ?? ""),
+          website: String(brand?.["website"] ?? ""),
+          whatsapp: String(brand?.["whatsapp_number"] ?? ""),
+          logo,
+          colors: (brand?.["brand_colors"] as Record<string, string> | null) ?? null,
+        },
+        aspect,
+        seed: `${item.id}`,
+        onFallback: (e, recovered) => {
+          fellBack = recovered
+            ? `designed (${e instanceof Error ? e.message : String(e)})`.slice(0, 200)
+            : `designed (basic layout; main layout failed: ${e instanceof Error ? e.message : String(e)})`.slice(0, 200);
+        },
+      });
+    // Art director: a vision model looks at the finished poster; unreadable text gets one or two redos with a safer layout.
+    let designed: Uint8Array;
+    if (photo && !framed && process.env["ART_DIRECTOR"] !== "off") {
+      const { directPoster, ART_DIRECTOR_SYSTEM, normaliseReview } = await import("@/lib/art-director");
+      const { visionJSON } = await import("@/lib/ai.server");
+      const directed = await directPoster({
+        template,
+        seed: item.id,
+        render,
+        review: async (png) =>
+          normaliseReview(
+            await visionJSON(
+              ART_DIRECTOR_SYSTEM,
+              `The poster should say: headline "${posterCopy.headline ?? ""}". Review it now.`,
+              [`data:image/png;base64,${Buffer.from(png).toString("base64")}`],
+            ),
+          ),
+      });
+      designed = directed.png;
+      if (!fellBack) fellBack = directed.note;
+      else fellBack = `${fellBack}; ${directed.note}`.slice(0, 200);
+      if (directed.rounds > 0 && directed.template) {
+        try {
+          await admin.from("content_items").update({ style_meta: { template: directed.template } } as never).eq("id", item.id);
+        } catch { /* design note only */ }
+      }
+    } else {
+      designed = await render(template);
+    }
     await noteDesign(admin, item.id, fellBack || "designed");
     return designed;
   } catch (error) {

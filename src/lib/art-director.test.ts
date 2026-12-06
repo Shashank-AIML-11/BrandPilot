@@ -63,3 +63,13 @@ describe("writer model switch", () => {
     if (save.w !== undefined) process.env["WRITER_MODEL"] = save.w;
   });
 });
+
+import { LAYOUTS } from "./explainer-layouts.server";
+import { REEL_RECIPES } from "./variety.server";
+describe("reel dna additions", () => {
+  it("every recipe step names a real layout", () => {
+    const ids = new Set(LAYOUTS.map((l) => l.id));
+    for (const r of REEL_RECIPES) for (const step of r.order.split(">").map((x) => x.trim())) expect(ids.has(step), `${r.id}:${step}`).toBe(true);
+    expect(REEL_RECIPES.length).toBeGreaterThanOrEqual(20);
+  });
+});

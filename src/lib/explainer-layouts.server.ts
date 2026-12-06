@@ -442,6 +442,24 @@ export const LAYOUTS: Layout[] = [
     html: (s, T) => `<div class="body" style="justify-content:center"><div style="background:#fff;color:#0f172a;border-radius:26px;overflow:hidden;box-shadow:0 14px 40px rgba(15,23,42,.18);animation:pop .6s both"><div style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af);color:#fff;font-weight:800;font-size:22px;text-align:center;padding:14px">Ask me a question</div><div style="font-weight:700;font-size:31px;line-height:1.3;padding:26px 28px;text-align:center">${esc(clip(plain(s.sub), 100))}</div></div><h2 style="margin-top:40px;animation:rise .6s .5s both">${emph(s.title)}</h2></div>`,
   },
   {
+    id: "myth_stamp",
+    use: "A wrong belief struck out with a big rotated stamp: title is the wrong belief (max 14 words), items=[{t:\"GALAT\" or \"MYTH\" or \"NOT TRUE\"}] is the stamp word, sub is the true fact (max 16 words). The stamp slams in over the struck line.",
+    ok: (s) => Boolean(s.title),
+    html: (s, T) => `<div class="body" style="justify-content:center"><div style="background:#fff;color:#0f172a;border-radius:28px;padding:34px 34px 74px;box-shadow:0 14px 40px rgba(15,23,42,.18);position:relative;animation:pop .6s both"><div style="font-size:23px;font-weight:700;color:#64748b;margin-bottom:10px">${esc(T.brand)}</div><div style="font-weight:800;font-size:${plain(s.title).length > 70 ? 38 : 46}px;line-height:1.2;text-decoration:line-through;text-decoration-thickness:5px;text-decoration-color:#dc2626">${esc(clip(plain(s.title), 110))}</div><div style="position:absolute;right:22px;bottom:-34px;transform:rotate(-8deg);background:#fff;border:7px solid #dc2626;color:#dc2626;border-radius:16px;padding:6px 26px;font-weight:800;font-size:64px;letter-spacing:2px;animation:pop .5s .5s both">${esc(clip(s.items[0]?.t || "MYTH", 12).toUpperCase())}</div></div>${s.sub ? `<div class="sub" style="margin-top:70px;font-size:34px;color:inherit;font-weight:800;line-height:1.3">${emph(s.sub)}</div>` : ""}</div>`,
+  },
+  {
+    id: "series_card",
+    use: "One item of a numbered series (\"Tip 3 of 7\", \"Mistake 2 of 5\"): items=[{t:\"3 / 7\"}] is the counter, title is this item's headline (max 10 words), sub is one line of detail. Use the SAME counter style in every scene of the series so the viewer sees progress.",
+    ok: (s) => Boolean(s.title),
+    html: (s, T) => `<div class="body" style="justify-content:center"><div style="display:flex;align-items:center;gap:18px;margin-bottom:28px"><div style="background:${T.accent};color:${T.onAccent};border-radius:22px;padding:12px 28px;font-weight:800;font-size:46px;letter-spacing:1px;animation:pop .5s both">${esc(clip(s.items[0]?.t || "1 / 5", 10))}</div><div style="flex:1;height:10px;border-radius:5px;background:rgba(127,127,127,.25);overflow:hidden"><div style="height:100%;width:${(() => { const m = /(\d+)\s*(?:\/|of)\s*(\d+)/i.exec(s.items[0]?.t || ""); return m ? Math.min(100, Math.round((Number(m[1]) / Math.max(1, Number(m[2]))) * 100)) : 40; })()}%;background:${T.accent};transform-origin:left;animation:fillbar .8s .2s both"></div></div></div><h1 style="font-size:${plain(s.title).length > 48 ? 58 : 72}px">${emph(s.title)}</h1>${s.sub ? `<div class="sub" style="font-size:32px">${esc(clip(plain(s.sub), 130))}</div>` : ""}</div>`,
+  },
+  {
+    id: "toggle_setting",
+    use: "A phone settings row with a switch that flips: title is the setting name (max 6 words), items=[{t:\"ON\" or \"OFF\"}] is the final state the switch lands on, sub is the one-line reason it matters. Use for any 'turn this on/off' tip.",
+    ok: (s) => Boolean(s.title),
+    html: (s, T) => { const on = /on/i.test(s.items[0]?.t || "ON") && !/off/i.test(s.items[0]?.t || ""); return `<div class="body" style="justify-content:center"><div class="card" style="background:#fff;color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:34px 34px"><div style="font-weight:800;font-size:38px;line-height:1.2">${esc(clip(plain(s.title), 60))}</div><div style="flex:none;width:150px;height:84px;border-radius:42px;background:${on ? T.accent : "#cbd5e1"};position:relative"><div style="position:absolute;top:8px;left:${on ? 74 : 8}px;width:68px;height:68px;border-radius:50%;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.3)"></div></div></div>${s.sub ? `<div class="sub" style="margin-top:34px;font-size:34px;font-weight:800;line-height:1.3">${emph(s.sub)}</div>` : ""}</div>`; },
+  },
+  {
     id: "cta_end",
     dark: true,
     use: "FINAL scene only: call to action with the brand name, a button and the website.",

@@ -179,8 +179,8 @@ function artPrompt(object: string, c: { primary: string; accent: string }) {
 
 /** Whole-sentence budget: the voice is never trimmed, so the SCRIPT is fitted to the time limit. */
 export function maxSeconds(): number {
-  const n = Number.parseInt(process.env["EXPLAINER_MAX_SECONDS"] ?? "30", 10);
-  return Number.isFinite(n) && n >= 10 ? Math.min(n, 60) : 30;
+  const n = Number.parseInt(process.env["EXPLAINER_MAX_SECONDS"] ?? "40", 10);
+  return Number.isFinite(n) && n >= 10 ? Math.min(n, 60) : 40;
 }
 /** What the best reels share (from a study of reference reels): used by the scene writer. */
 const REEL_PLAYBOOK = `REEL PLAYBOOK (follow it, it is what makes a reel worth watching):
@@ -195,6 +195,9 @@ const REEL_PLAYBOOK = `REEL PLAYBOOK (follow it, it is what makes a reel worth w
 - One idea per scene. If a scene needs two sentences to explain, split it into two scenes.
 - Hook formulas that work: a costly mistake ("Yeh galti 90% owners karte hain" only if the figure is in the brand information, otherwise "Yeh galti owners roz karte hain"), a number from the brand information, a before and after, or a question the viewer answers in their head.
 - Closing action is a single clear ask (Comment a word, send a WhatsApp message, visit the site), said in a warm, confident voice.
+- FROM 20 REFERENCE REELS (measured): something on screen changes every 2 to 3 seconds (a new card, a highlight, a stamp, a switch flipping), so never hold one static idea for more than one scene. Lists are COUNTED ("Tip 2 of 5") with the counter shown in every scene. A wrong belief is shown struck out and stamped, then the true fact. Captions come in 2 to 3 word chunks with ONE highlighted word. Prefer layouts that look like a real screen (notes, switch, reply, sticker) over plain text cards.
+- The closing ask is a TOPIC keyword the viewer comments to get something useful ("Comment CHECKLIST", "Comment MENU", "Comment PRICE"), chosen from what the reel is about. It is never just the brand name.
+- Voice runs continuously with short natural pauses at idea changes only. The first 3 seconds carry the hook as a spoken line AND as big text.
 `;
 
 const wordBudget = () => Math.floor(maxSeconds() * 2.2);

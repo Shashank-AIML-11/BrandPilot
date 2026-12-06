@@ -55,6 +55,9 @@ export const REEL_RECIPES: Array<{ id: string; order: string; note: string }> = 
   { id: "typographic", order: "kinetic_stack > wall_text > stat_hero > checklist > cta_end", note: "all type, no pictures: punchy giant words, one strong statement, one real number" },
   { id: "qa_series", order: "ask_sticker > reply_comment > notes_list > statement > cta_end", note: "two quick questions customers ask, answered fast, then a short note of what to do" },
   { id: "hot_take", order: "wall_text > problem_solution > kinetic_stack > steps > cta_end", note: "a bold opinion about the industry, why people get it wrong, the better way" },
+  { id: "numbered_series", order: "series_card > series_card > series_card > series_card > cta_end", note: "a counted list (Tip 1 of 4 ...) with the counter in every scene and a topic keyword to comment at the end" },
+  { id: "stamp_truth", order: "question > myth_stamp > myth_stamp > stat_hero > cta_end", note: "name a wrong belief owners hold, slam a stamp on it, then give the true fact" },
+  { id: "switch_tip", order: "hook > toggle_setting > toggle_setting > statement > cta_end", note: "a quick 'turn this on / off' settings tip with a switch that flips" },
   { id: "myth_vs_fact_card", order: "hook > problem_solution > compare > checklist > statement > cta_end", note: "stamp the myth as wrong, then show the right way side by side and what to do now" },
 ];
 

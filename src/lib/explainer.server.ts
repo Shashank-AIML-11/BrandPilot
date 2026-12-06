@@ -736,8 +736,8 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
     const rendered = renderScene(sc, T, i, scenes.length, i === last);
     if (input.logoInk && input.logoWhite) {
       // the wordmark itself, dark on light scenes and white on dark ones, evenly sized (no tile)
-      const lh = 96;
-      const lw = Math.min(400, Math.round(lh * (input.logoRatio ?? 3)));
+      const lh = 66;
+      const lw = Math.min(280, Math.round(lh * (input.logoRatio ?? 3)));
       logoClips.push({ asset: { type: "image", src: rendered.layout.dark ? input.logoWhite : input.logoInk }, ...timing(i), position: "topLeft", offset: { x: 0.06, y: -0.04 }, fit: "contain", width: lw, height: lh });
     }
     const transition = i === last ? { in: TRANSITIONS[i % TRANSITIONS.length], out: "fade" } : { in: TRANSITIONS[i % TRANSITIONS.length] };

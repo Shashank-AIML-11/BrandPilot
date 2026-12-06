@@ -235,8 +235,8 @@ function logoNode(brand: PosterBrand, height: number, textColor: string, chipBg?
   const dims = brand.logo ? imageSize(brand.logo.bytes) : null;
   if (brand.logo && (!dims || dims.w / dims.h >= 2.2)) {
     const ratio = dims ? dims.w / dims.h : 4;
-    const mh = Math.round(height * 1.5);
-    const mw = Math.min(Math.round(mh * ratio), Math.round(height * 6.5));
+    const mh = Math.round(height * 1.2);
+    const mw = Math.min(Math.round(mh * ratio), Math.round(height * 5));
     const mark = img(dataUri(brand.logo.bytes, brand.logo.mime), { width: mw, height: mh, objectFit: "contain" }, { width: mw, height: mh });
     if (!chipBg) return h("div", { alignItems: "center" }, mark);
     return h("div", { alignItems: "center", alignSelf: "flex-start", backgroundColor: chipBg, padding: `${height * 0.22}px ${height * 0.5}px`, borderRadius: 18 }, mark);
@@ -664,8 +664,8 @@ export async function composePosterBasic(opts: { photo: Uint8Array | null; copy:
     const lb = trimLogo(opts.brand.logo.bytes);
     const dims = imageSize(lb);
     const ratio = dims ? Math.max(0.5, dims.w / dims.h) : 3;
-    const lh = Math.round(w * 0.11);
-    const lw = Math.min(Math.round(lh * ratio), Math.round(inner * 0.62));
+    const lh = Math.round(w * 0.072);
+    const lw = Math.min(Math.round(lh * ratio), Math.round(inner * 0.4));
     const lhFit = Math.round(lw / ratio);
     logoSvg = `<image x="${pad}" y="${pad}" height="${lhFit}" width="${lw}" preserveAspectRatio="xMinYMid meet" href="${dataUri(lb, opts.brand.logo.mime)}"/>`;
   } else {

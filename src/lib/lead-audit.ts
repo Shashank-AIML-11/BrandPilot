@@ -67,3 +67,26 @@ export function auditFindings(place: PlaceFacts, site: SiteFacts | null, max = 3
   }
   return out.slice(0, max);
 }
+
+export interface AuditCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  tip: string;
+}
+
+/** The owner-facing website checklist: every check with a pass or fix, plus a score out of the number of checks. */
+export function siteChecklist(site: SiteFacts): { checks: AuditCheck[]; passed: number } {
+  const checks: AuditCheck[] = [
+    { key: "https", label: "Secure address (https)", ok: site.https, tip: "Move the website to https so browsers do not show a warning to visitors." },
+    { key: "mobile", label: "Works on phones", ok: site.viewport, tip: "Most of your customers browse on a phone. Ask your web developer to make the site mobile friendly." },
+    { key: "title", label: "Clear page title", ok: site.title.length >= 15, tip: "Use a title with your business name and what you do, for example \"Glow Salon, hair and bridal in Indiranagar\"." },
+    { key: "description", label: "Google description", ok: site.metaDescription.length >= 50, tip: "Add a one or two line description (50 to 160 characters) so your site reads well in Google results." },
+    { key: "heading", label: "Main heading", ok: site.h1Count === 1, tip: site.h1Count === 0 ? "Add one clear main heading on the first screen." : "Keep a single main heading per page." },
+    { key: "contact", label: "WhatsApp or call button", ok: site.contactLink, tip: "Add a WhatsApp or tap-to-call button so customers can reach you in one tap." },
+    { key: "preview", label: "Share preview image", ok: site.ogImage, tip: "Set a preview image so links look good when shared on WhatsApp and Instagram." },
+    { key: "social", label: "Social page links", ok: site.social, tip: "Link your Instagram and Facebook pages from the website." },
+    { key: "schema", label: "Business details for Google", ok: site.jsonLd, tip: "Add business details Google can read, such as address, hours and phone." },
+  ];
+  return { checks, passed: checks.filter((c) => c.ok).length };
+}

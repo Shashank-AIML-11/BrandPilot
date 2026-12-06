@@ -19,6 +19,7 @@ import { ProductPhotos } from "@/components/product-photos";
 import { BrandDocuments } from "@/components/brand-documents";
 import { FilePreview, usePreview } from "@/components/file-preview";
 import { VOICE_STYLES } from "@/lib/languages";
+import { AuditReport } from "@/components/audit-report";
 import { WebsiteScan, type ScanApproval } from "@/components/website-scan";
 import { syncBrain } from "@/lib/brain-sync";
 import { useMe } from "@/components/app-shell";
@@ -828,6 +829,10 @@ function BrandProfilePage() {
           currentHandles={form.social_handles}
           onApprove={applyScan}
         />
+      </ProfileSection>
+
+      <ProfileSection title="Audit report" hint="A quick check of your website, as soon as you enter it.">
+        <AuditReport website={form.website} />
       </ProfileSection>
 
       <ProfileSection title="Logo and photos" hint="Used on your posters and videos.">

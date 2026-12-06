@@ -45,3 +45,13 @@ describe("isPrivateIp", () => {
     for (const ip of ["8.8.8.8", "142.250.1.1", "172.32.0.1"]) expect(isPrivateIp(ip)).toBe(false);
   });
 });
+
+import { siteChecklist } from "@/lib/lead-audit";
+describe("siteChecklist", () => {
+  it("passes everything on a good page and flags gaps on a bare one", () => {
+    expect(siteChecklist(analyzeHtml(GOOD, "https://glow.in/")).passed).toBe(9);
+    const bare = siteChecklist(analyzeHtml("<html></html>", "http://x.in"));
+    expect(bare.passed).toBe(0);
+    expect(bare.checks.every((c) => c.ok || c.tip.length > 10)).toBe(true);
+  });
+});

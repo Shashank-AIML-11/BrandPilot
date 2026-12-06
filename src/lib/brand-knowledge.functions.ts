@@ -221,3 +221,20 @@ export const getBrainStatus = createServerFn({ method: "GET" })
       },
     };
   });
+
+/** Free website check shown in the Brand Profile as soon as a website is entered. Returns facts only, never page content. */
+export const auditBrandWebsite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { url: string }) => input)
+  .handler(async ({ data, context }) => {
+    // Same gate as the website scan, so this cannot be used as an open fetch tool.
+    await (await import("@/lib/generation-entitlements")).getGenerationEntitlement(context.supabase, context.userId);
+    const { fetchPublicPage } = await import("@/lib/site-fetch.server");
+    const { analyzeHtml, siteChecklist } = await import("@/lib/lead-audit");
+    const url = String(data.url ?? "").trim().slice(0, 300);
+    if (!url) return { reachable: false as const, checks: [], passed: 0 };
+    const page = await fetchPublicPage(url);
+    if (!page) return { reachable: false as const, checks: [], passed: 0 };
+    const { checks, passed } = siteChecklist(analyzeHtml(page.html, page.finalUrl));
+    return { reachable: true as const, checks, passed };
+  });

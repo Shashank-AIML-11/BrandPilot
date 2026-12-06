@@ -290,8 +290,8 @@ describe("amounts, offers, keywords and language", () => {
   it("flags invented events and giveaways", () => {
     expect(unsupportedClaims(row("Join our live webinar on coffee, specialty coffee Indiranagar"), brandTxt).join(" ")).toMatch(/never announced/);
   });
-  it("needs a focus keyword and English only", () => {
-    expect(unsupportedClaims(row("Fresh roasts every week"), brandTxt).join(" ")).toMatch(/focus keywords/);
+  it("does not hold a piece for a missing focus keyword, but needs English only", () => {
+    expect(unsupportedClaims(row("Fresh roasts every week"), brandTxt).join(" ")).not.toMatch(/focus keywords/);
     expect(unsupportedClaims(row("Aapka ghar jaisa cafe, specialty coffee Indiranagar"), brandTxt).join(" ")).toMatch(/non-English/);
   });
 });

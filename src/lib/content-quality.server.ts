@@ -263,11 +263,7 @@ export function unsupportedClaims(r: Row, brandText: string): string[] {
   // An event, live session, giveaway or deadline the brand never announced is invented.
   const eventHit = t.match(EVENT_RE)?.[0];
   if (eventHit && !brandText.toLowerCase().includes(eventHit.toLowerCase())) out.push(`an event, live session, giveaway or deadline the brand never announced ("${eventHit}")`);
-  // At least one focus keyword (all its words) must be in the piece.
-  const kws = brandLine(brandText, /Focus keywords[^\n:]*:\s*([^\n]+)/i).split(",").map((x) => x.trim()).filter(Boolean);
-  if (kws.length && !kws.some((k) => flat.includes(squash(k)))) {
-    out.push(`none of the focus keywords is used; include one exactly: ${kws.slice(0, 3).join(" / ")}`);
-  }
+  // Focus keywords are encouraged in the writer prompt but never hold a piece back from posting.
   const banned = bannedHits(t, bannedTerms(brandText));
   if (banned.length) out.push(`a word or name the brand does not allow (${banned.join(", ")})`);
   const ph = t.match(PLACEHOLDER_RE)?.[0];

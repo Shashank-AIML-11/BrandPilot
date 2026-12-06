@@ -16,6 +16,7 @@ import { chatJSON, strategyChatOptions } from "@/lib/ai.server";
 import { brandContext, SAFETY_RULES } from "@/lib/content.server";
 import { knowledgeDigest, knowledgeStamp } from "@/lib/brand-knowledge.server";
 import { POSTER_TEMPLATE_IDS } from "@/lib/poster-templates";
+import { LOOKS } from "@/lib/reel-looks";
 
 type AdminClient = SupabaseClient<Database>;
 
@@ -43,6 +44,12 @@ export interface Playbook {
   competitive_angle: string;
   /** Notes on how the real products look and how to show them, from the product photos. */
   product_notes: string[];
+  /** Which reel looks suit this brand's industry and audience (from light, ink, bold, sunset). */
+  reel_looks: string[];
+  /** Scroll-stopping hook patterns that suit this industry, written for this brand. */
+  hook_formulas: string[];
+  /** The kinds of screens that best show this business (for example before/after, steps, menu, price list, map, schedule). */
+  show_with: string[];
 }
 
 const PLAYBOOK_SCHEMA = {
@@ -81,11 +88,15 @@ const PLAYBOOK_SCHEMA = {
     what_to_avoid: { type: "array", items: { type: "string" } },
     competitive_angle: { type: "string" },
     product_notes: { type: "array", items: { type: "string" } },
+    reel_looks: { type: "array", items: { type: "string", enum: LOOKS } },
+    hook_formulas: { type: "array", items: { type: "string" } },
+    show_with: { type: "array", items: { type: "string" } },
   },
   required: [
     "voice_summary", "voice_do", "voice_dont", "pillars", "audience_pains", "visual_mood",
     "photo_subjects", "visual_avoid", "preferred_templates", "occasions", "cta_style",
     "priorities", "proof_points", "what_works", "what_to_avoid", "competitive_angle", "product_notes",
+    "reel_looks", "hook_formulas", "show_with",
   ],
   additionalProperties: false,
 } as const;
@@ -119,6 +130,9 @@ Build this brand's playbook as JSON. When the profile includes optional details 
 - what_to_avoid: up to 5 patterns that did worst in the measured results above. Empty list if there are no measured results.
 - competitive_angle: one sentence on how to position this brand differently from the competitors described above, without ever naming them. Empty string if no competitor notes are given.
 - product_notes: up to 6 notes on how the real products look and how to show them, taken from the product photo notes above. Empty list if there are none.
+- reel_looks: 2 or 3 of ${LOOKS.join(", ")} for video backgrounds. light = clean white and airy (trust, care, education, premium simplicity); ink = dark, glowing and modern (tech, nightlife, luxury, fitness, finance); bold = full brand colour (retail, food, kids, offers, energy); sunset = soft warm pastel (beauty, wellness, weddings, fashion, home). Choose for THIS brand's industry and audience, whatever the industry is.
+- hook_formulas: 4 scroll-stopping opening patterns that work in THIS brand's industry, each one sentence with a fill-in-the-blank style (for example a common mistake customers make, a before/after, a myth to bust, a number the audience cares about, a question only this audience asks). Use only the brand's own subject matter.
+- show_with: 4-6 kinds of on-screen visuals that best SHOW this business to its customers (for example a price list, a booking screen, steps of the service, a menu, a schedule, a before/after, a checklist, a map of locations). Pick what suits this industry, never generic.
 POSITIONING LOCK: the "What the business does" and "Products & services" lines of the Brand Profile are the ONLY authority on what this business is. Website text, uploaded screenshots, product photos and measured results describe features and past posts; they must never change the category. Never describe the business as a "content generator", "content tool", "content engine", "marketing automation", "scheduler" or "social media manager" unless those exact words appear in the profile lines above. Use the profile's own words for pillars, proof points and product_notes. what_works and what_to_avoid may only describe formats, hooks and times, never a different product category.
 When brand documents are provided, they are the brand's own strategy: the pillars, voice, occasions and priorities must reflect them, and any rule in them must appear in voice_dont or priorities.`;
 }
@@ -158,6 +172,9 @@ function normalise(raw: Partial<Playbook>): Playbook {
     what_to_avoid: clampList(raw.what_to_avoid, 5),
     competitive_angle: String(raw.competitive_angle ?? "").trim().slice(0, 300),
     product_notes: clampList(raw.product_notes, 6),
+    reel_looks: clampList(raw.reel_looks, 3).filter((l) => (LOOKS as string[]).includes(l)),
+    hook_formulas: clampList(raw.hook_formulas, 5),
+    show_with: clampList(raw.show_with, 6),
   };
 }
 
@@ -261,6 +278,6 @@ Never: ${pb.voice_dont.join("; ")}
 Audience problems to speak to:
 ${list(pb.audience_pains)}
 Visual direction: ${pb.visual_mood}
-How this brand asks for action: ${pb.cta_style}${opt("Current priorities to push", pb.priorities)}${opt("Facts and proof you may use", pb.proof_points)}${opt("What has worked for this brand", pb.what_works)}${opt("What has not worked (avoid)", pb.what_to_avoid)}${pb.competitive_angle ? `\nPosition against the field: ${pb.competitive_angle}` : ""}${opt("The real products", pb.product_notes)}
+How this brand asks for action: ${pb.cta_style}${opt("Current priorities to push", pb.priorities)}${opt("Facts and proof you may use", pb.proof_points)}${opt("What has worked for this brand", pb.what_works)}${opt("What has not worked (avoid)", pb.what_to_avoid)}${pb.competitive_angle ? `\nPosition against the field: ${pb.competitive_angle}` : ""}${opt("The real products", pb.product_notes)}${opt("Hook patterns that suit this industry", pb.hook_formulas)}${opt("Best ways to show this business on screen", pb.show_with)}
 === END PLAYBOOK ===`;
 }

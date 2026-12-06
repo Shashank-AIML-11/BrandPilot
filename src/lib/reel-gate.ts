@@ -37,6 +37,10 @@ export function genericScenes(scenes: GateScene[], brandWords: string[] = []): G
   scenes.forEach((sc, i) => {
     const voice = txt(sc.voice);
     const all = `${voice} ${txt(sc.title)} ${txt(sc.sub)}`;
+    if (/(?:\b(?:inr|rs)\.?|₹)(?!\s*\d)/i.test(all) || /\b(?:for|at|only|just)\s+(?:just\s+)?(?:inr|rs\.?|rupees)\s*(?:[.,!?]|$)/i.test(all)) {
+      out.push({ index: i, why: "mentions a price without the amount; write the exact figure from the brand information or leave the price out" });
+      return;
+    }
     const hit = GENERIC_RES.find((re) => re.test(all));
     if (hit) {
       out.push({ index: i, why: `uses a stock phrase ("${(all.match(hit)?.[0] ?? "").slice(0, 40)}")` });

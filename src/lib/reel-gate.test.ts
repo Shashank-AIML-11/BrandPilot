@@ -37,3 +37,11 @@ describe("mp3Seconds", () => {
     expect(mp3Seconds(new Uint8Array(500))).toBeNull();
   });
 });
+
+describe("price without an amount", () => {
+  it("flags a price with no figure and accepts one with a figure", async () => {
+    const { genericScenes } = await import("@/lib/reel-gate");
+    expect(genericScenes([{ voice: "Discover 44 content types for just INR.", title: "", sub: "" }]).length).toBe(1);
+    expect(genericScenes([{ voice: "Plans start at INR 1,499 a month.", title: "", sub: "" }]).length).toBe(0);
+  });
+});

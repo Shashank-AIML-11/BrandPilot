@@ -35,6 +35,7 @@ import {
   TRANSITIONS,
   type SceneFields,
   type Theme,
+  pickLook,
 } from "@/lib/explainer-layouts.server";
 import { FONT_CSS } from "@/lib/explainer-font.server";
 import { HINDI_VOICE_RULES, pickVideoLanguage, voiceSpecFor, type SpokenLang } from "@/lib/languages";
@@ -468,7 +469,12 @@ export async function prepareScenes(
     : Math.max(0, Number.parseInt(process.env["EXPLAINER_MAX_BROLL"] ?? "3", 10) || 0);
   const budget = wordBudget();
   const recent = await recentHooks(admin, input);
-  const direction = (await styleDirection(admin, input)) + (await bestPast(admin, input));
+  // The brand's own playbook says what suits its industry: hook patterns, what to show on screen, which looks to use.
+  const pb = await (await import("@/lib/playbook.server")).ensurePlaybook(admin as never, brand as never).catch(() => null);
+  const industry = pb
+    ? `${pb.hook_formulas.length ? `Hook patterns that work in this brand's industry (use one for scene 1, adapted to the brand's real facts): ${pb.hook_formulas.join(" | ")}\n` : ""}${pb.show_with.length ? `Best things to show on screen for this business: ${pb.show_with.join(", ")}. Choose layouts that show these.\n` : ""}`
+    : "";
+  const direction = (await styleDirection(admin, input)) + (await bestPast(admin, input)) + industry;
   const colors = { primary: cleanColor(input.colors?.primary, "#4f46e5"), accent: cleanColor(input.colors?.accent, "#f59e0b") };
 
   // The Growth Plan decided this piece's funnel stage and topic; the reel must be written for them.
@@ -655,6 +661,8 @@ ${feedback}Return JSON: {"scenes":[...]}`,
     const needs = LAYOUT_BY_ID.get(sc.layout)?.image;
     if (needs && !sc.imageUrl && !sc.videoUrl) sc.layout = "hook";
   }
+  const look = pickLook(input.item.id, pb?.reel_looks?.length ? pb.reel_looks : undefined);
+  for (const sc of scenes) sc.look = look;
   await saveScript(admin, input, scenes);
   return scenes;
 }
@@ -679,6 +687,7 @@ export function buildTimeline(input: ExplainerInput, embedFont = true) {
     embedFont,
   };
   const scenes = input.scenes && input.scenes.length >= 3 ? input.scenes : fallbackScenes(input);
+  T.look = (scenes[0]?.look as import("@/lib/reel-looks").Look | undefined) ?? pickLook(input.item?.id ?? input.brandName);
   const last = scenes.length - 1;
   const spoken: SpokenLang = scenes[0]?.lang === "hi" ? "hi" : "en";
   const spec = voiceSpecFor(spoken, input.voiceStyle);

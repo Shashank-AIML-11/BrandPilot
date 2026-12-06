@@ -41,6 +41,8 @@ export interface SceneFields {
   say?: string;
   /** Real length of this scene's voice line in seconds (from the voice file); captions are timed to it. */
   dur?: number;
+  /** The reel look chosen for this brand and item (set by prepareScenes). */
+  look?: string;
 }
 
 export interface Theme {
@@ -56,6 +58,25 @@ export interface Theme {
   H: number;
   /** false = rely on the system font (Arial); keeps the render request small */
   embedFont?: boolean;
+  /** The reel's overall look. Chosen per reel so two reels of one brand do not look alike. Default "light". */
+  look?: import("@/lib/reel-looks").Look;
+}
+
+export type { Look } from "@/lib/reel-looks";
+export { LOOKS, pickLook } from "@/lib/reel-looks";
+
+/** Background for a scene under the given look, or null to keep the light dotted page. */
+export function lookBackground(look: import("@/lib/reel-looks").Look | undefined, T: { primary: string; secondary: string; accent: string }): string | null {
+  switch (look) {
+    case "ink":
+      return `radial-gradient(circle at 85% 8%, ${T.accent}55 0, transparent 38%), radial-gradient(circle at 5% 95%, ${T.primary}66 0, transparent 42%), linear-gradient(165deg,#0b1020,${T.secondary})`;
+    case "bold":
+      return `linear-gradient(155deg,${T.primary},${T.secondary})`;
+    case "sunset":
+      return `linear-gradient(160deg,#fff3e0,#ffe0f0 55%,#e6e0ff)`;
+    default:
+      return null;
+  }
 }
 
 export const esc = (s: unknown) =>
@@ -447,12 +468,16 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
   // so its Roman-script version (say) is used, and without one the scene keeps whatever words it has.
   const titleFallback = /[\u0900-\u097F]/.test(s.voice) ? (s.say ?? "") : s.voice;
   const fields = layout.id === "hook" && !s.title && titleFallback ? { ...s, title: clip(titleFallback, 60) } : s;
-  const dark = Boolean(layout.dark);
-  const bg = dark
-    ? layout.id === "cta_end"
-      ? `linear-gradient(155deg,${T.primary},${T.secondary})`
-      : `linear-gradient(160deg,${T.secondary},#0b1020)`
-    : "transparent";
+  const photoLayout = Boolean(layout.image);
+  const lookBg = photoLayout ? null : lookBackground(T.look, T);
+  const dark = Boolean(layout.dark) || (lookBg !== null && T.look !== "sunset");
+  const bg = lookBg && layout.id !== "cta_end"
+    ? lookBg
+    : dark
+      ? layout.id === "cta_end"
+        ? `linear-gradient(155deg,${T.primary},${T.secondary})`
+        : `linear-gradient(160deg,${T.secondary},#0b1020)`
+      : lookBg ?? "transparent";
   // no progress strip across the top of the reel
   const prog = "";
   void total; void index;
@@ -465,7 +490,7 @@ export function renderScene(s: SceneFields, T: Theme, index: number, total: numb
     return capText ? `<div class="cap"${onPhoto ? ' style="color:#fff"' : ""}>${captionHtml(capText, `${fields.title} ${fields.sub}`, s.dur)}</div>` : "";
   })()}</div>`; // no burned-in captions on Hindi voice-overs
   return {
-    layout,
+    layout: { ...layout, dark },
     asset: {
       type: "html5",
       html,
